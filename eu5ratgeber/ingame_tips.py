@@ -17,6 +17,7 @@ FARBE = "\x01"              # Platzhalter für „#“ der Farbcodes (#G … #!)
 
 ZEICHEN = 58                # Zeichen je Zeile im Tooltip (420 px, Schrift des Spiels) – nur für die Schätzung der Zeilenzahl
 WARUM_ZEILEN = 14           # geschätzte Zeilen für „Warum“; was nicht passt, nennt ein Hinweis auf die Seite im Browser
+TIP_ZEILEN = 32             # geschätzte Zeilen eines Tooltips: braucht der Rest viel, bekommt „Warum“ weniger (30.12.: 45 Zeilen bei 6 Gütern)
 TITEL_MAX = 120             # längere Titel: Kopf als Titel, die Aufzählung dahinter als Liste
 EINZUG = (3, 7)             # #indent_newline je Listenebene
 
@@ -135,8 +136,12 @@ def _kopfzeilen(s):
     return titel(s)
 
 
-def _warum(gruende):
-    zeilen, platz, rest = [], WARUM_ZEILEN, 0
+def _hoehe(text):
+    return sum(1 + len(re.sub(FARBE + r"\S+ |" + FARBE + "!", "", z)) // ZEICHEN for z in text.split("\n")) if text else 0
+
+
+def _warum(gruende, platz=WARUM_ZEILEN):
+    zeilen, rest = [], 0
     for i, g in enumerate(gruende):
         p = punkte(g, folge=1)
         n = sum(1 + len(z) // ZEICHEN for _, z in p)
@@ -161,9 +166,11 @@ def _bloecke(*teile):
 
 
 def empfehlung(name, handlung, gruende, wirkung, schwerpunkt=None):
-    return _bloecke(_kopfzeilen(name), abschnitt("Schwerpunkt", [(0, schwerpunkt)]) if schwerpunkt else "",
-                    abschnitt("Was tun", punkte(handlung)) if handlung else "", _warum(gruende or []),
-                    abschnitt("Wirkung", punkte(wirkung)) if wirkung else "")
+    vorn = [_kopfzeilen(name), abschnitt("Schwerpunkt", [(0, schwerpunkt)]) if schwerpunkt else "",
+            abschnitt("Was tun", punkte(handlung)) if handlung else ""]
+    hinten = abschnitt("Wirkung", punkte(wirkung)) if wirkung else ""
+    platz = min(WARUM_ZEILEN, TIP_ZEILEN - sum(map(_hoehe, vorn)) - _hoehe(hinten))
+    return _bloecke(*vorn, _warum(gruende or [], platz), hinten)
 
 
 def schritt(name, warum, kosten):

@@ -37,9 +37,14 @@ def played_countries(save):
     return out
 
 
-def find_player_country(save, names, player=None):
-    """Land-ID des Spielers: über den Spielernamen, sonst eindeutig, sonst über metadata."""
+def find_player_country(save, names, player=None, lokal=None):
+    """Land-ID des Spielers: über den Spielernamen, sonst eindeutig, sonst über metadata. lokal: Name des Spielers an diesem Rechner
+    (multiplayer.log), falls er im Spielstand vorkommt – bei mehreren Spielern nennt metadata sonst womöglich den Host."""
     pcs = played_countries(save)
+    if lokal and not player:
+        hits = {p["country"] for p in pcs if p.get("name") == lokal}
+        if len(hits) == 1:
+            return hits.pop()
     if player:
         hits = {p["country"] for p in pcs if p.get("name") == player}
         if len(hits) == 1:
@@ -86,10 +91,10 @@ def loc_key(locnames, lid):
     return locnames[lid - 1] if isinstance(lid, int) and 0 < lid <= len(locnames) else None
 
 
-def build(save, names, player=None, fremde=None):
+def build(save, names, player=None, fremde=None, lokal=None):
     """fremde: Funktion tag -> Markt-IDs in Handelsreichweite (Daten-Mod ab 0.17); diese Märkte kommen mit vollem
     Marktbild nach fremde_maerkte (Kacheln „Fremde Märkte in Reichweite“, zuschaltbar)."""
-    cid = find_player_country(save, names, player)
+    cid = find_player_country(save, names, player, lokal)
     c = save.entry("countries/database", cid)
     tag = save.block("countries/tags").get(cid)
     locnames = save.meta["compatibility"]["locations"]

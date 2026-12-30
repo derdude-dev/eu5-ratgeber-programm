@@ -32,7 +32,7 @@ import re
 from . import gruendung, pfade, sprache, techbaum, wiki, wirtschaftsplan
 from .sprache import ue
 
-FORMAT = 4           # Aufbau des Zwischenspeichers _startstrategie_f<FORMAT>.json; erhöhen, wenn sich statisch() ändert
+FORMAT = 5           # Aufbau des Zwischenspeichers _startstrategie_f<FORMAT>.json; erhöhen, wenn sich statisch() ändert
 
 # ---------------------------------------------------------------- Bewertung je Schwerpunkt (Regel des Ratgebers)
 # wie techbaum.vorschlaege: Punkte für Wirkungen in günstiger Richtung; ungünstige Wirkungen derselben Listen ziehen ihre Punkte
@@ -52,6 +52,9 @@ BEHALTEN_AB = 0.5        # Kabinettsaktion mit Ende (is_finished) ab diesem Fort
 MINISTER_MIN = 10        # Fähigkeitspunkte Vorsprung, ab denen ein anderer Minister vorgeschlagen wird (Austausch kostet Einfluss)
 TOP_ACHSEN = 3           # Gesellschaftswerte je Schwerpunkt
 TOP_BAU, TOP_FORSCHUNG, TOP_BUENDNIS, ERSTE = 5, 3, 3, 5
+# Politlinie wechseln (Nutzer 30.12.: der Vorschlag hätte 80 Stabilität gekostet): change_policy kostet 100 Stabilität, im tagenden Parlament
+# über „Um Gesetzesänderungen bitten“ nur einen Bruchteil (generic_actions ask_for_law_changes, price_modifier) – nur so wird er empfohlen
+LOHNT = 10               # so viele Punkte muss ein Wechsel mehr bringen (eine volle Wirkung zum Thema), sonst bleibt die Politlinie
 SCHIEBER = 6             # Einträge je Liste „was schiebt dorthin“
 # Reihenfolge der Bereiche für „Erste Schritte“ (Regel des Ratgebers)
 ERSTE_REIHE = ("kabinett", "forschung", "politlinie", "privileg", "bau", "buendnis", "reform", "rivale", "minister")
@@ -60,7 +63,7 @@ REGELN = {
                  "Richtung (Farbe des Modifikators im Spiel) zählt dazu, ungünstige aus denselben Listen ziehen ab; ungünstige "
                  "außerhalb der Listen stehen als Nachteil ohne Abzug da."),
     "erste_schritte": ue("Regel des Ratgebers: je Bereich der beste Vorschlag, in fester Reihenfolge – Kabinett (Aktion zuweisen kostet "
-                      "nichts), Forschung, Politlinie und Privileg (je 20 Politischer Einfluss), Bau, Bündnis, Reform (nur mit freiem "
+                      "nichts), Forschung, Politlinie (nur über das Parlament), Privileg (20 Politischer Einfluss), Bau, Bündnis, Reform (nur mit freiem "
                       "Platz), Rivale (nur mit freiem Platz), zuletzt ein reiner Ministertausch; die ersten fünf stehen oben. "
                       "Vorschläge mit Warnung (ein Stand fiele unter 50 % Zufriedenheit oder hat schon 50 % Macht) kommen nicht "
                       "hinein. Der Politische Einfluss wird in dieser Reihenfolge abgezogen – reicht er nicht, steht „erst sparen“ dabei."),
@@ -72,7 +75,9 @@ REGELN = {
                 t"Vorschlag nicht mehr Punkte hat. Aktionen mit Ziel: ob ein passendes Ziel da ist, prüft das Spiel (Stand als Ziel: "
                 t"Zufriedenheit und Macht ausgewertet). Minister: "
                 t"die Person mit der höchsten Fähigkeit der Aktion, ab {MINISTER_MIN} Punkten Vorsprung (Austausch kostet Einfluss)."),
-    "gesetze": ue(t"Regel des Ratgebers: je Gesetz die Politlinie mit den meisten Punkten; die jetzige bleibt bei Gleichstand. Fiele "
+    "gesetze": ue(t"Regel des Ratgebers: je Gesetz die Politlinie mit den meisten Punkten; die jetzige bleibt, wenn ein Wechsel "
+               t"weniger als {LOHNT} Punkte mehr bringt. Ein Wechsel kostet viel Stabilität, im Parlament nur einen Bruchteil: Empfohlen wird "
+               t"er darum nur dort und nur, wenn die Stabilität danach nicht unter 0 fällt. Fiele "
                t"dadurch ein Stand unter {int(ZUFRIEDEN_MIN * 100)} % Zielzufriedenheit (Wirkung neu − jetzt), steht das als Warnung "
                t"dabei. Gesetze, die nicht änderbar (allow) oder gesperrt (locked) sind, bekommen keinen Vorschlag."),
     "privilegien": ue(t"Regel des Ratgebers: je Stand das mögliche Privileg mit den meisten Punkten. Sinkt dadurch die Zielzufriedenheit "
@@ -310,8 +315,11 @@ def statisch(voll, vg, names=None):
                                                                      key=lambda kv: kv[1]["def"].get("year") or 0)],
          "preise": {k: {"name": (preise.get(k) or {}).get("name") or k, "text": _kosten((preise.get(k) or {}).get("def"), nm),
                         "zahl": ((preise.get(k) or {}).get("def") or {}).get("political_influence")
+                        if isinstance((preise.get(k) or {}).get("def"), dict) else None,
+                        "stabilitaet": ((preise.get(k) or {}).get("def") or {}).get("stability")
                         if isinstance((preise.get(k) or {}).get("def"), dict) else None}
                     for k in PREISE if k in preise},
+         "parlament": _parlament_regeln(vg),
          "defines": defs,
          "buendnis": {"bedingungen": [[k, t, k in ace] for k, t in BUENDNIS_BEDINGUNGEN],
                       "felder": {k: rel.get(k) for k in ("disallow_war", "uses_diplo_capacity", "military_access", "called_in_defensively",
@@ -688,6 +696,54 @@ def kabinett_vorschlag(plaetze, K, status, P_, personen=None, behalten=None, fak
     return out
 
 
+# ---------------------------------------------------------------- Politlinie wechseln
+def _parlament_regeln(vg):
+    """Anteil des Preises im Parlament (price_modifier multipliziert den Preis, generic_actions/readme.txt) und Sperrfrist in Monaten."""
+    a = ((vg("generic_actions") or {}).get("ask_for_law_changes") or {}).get("def") or {}
+    m = (a.get("price_modifier") or {}).get("add") if a.get("price") == "price:change_policy" else None
+    anteil = m.get("value") if isinstance(m, dict) else m
+    frist = (((vg("defines") or {}).get("NCountry") or {}).get("def") or {})
+    frist = frist.get("PARLIAMENT_COOLDOWN_MONTHS") if isinstance(frist, dict) else None
+    return {"anteil": anteil if _num(anteil) else None, "frist": frist if _num(frist) else None}
+
+
+def politik_wechsel(S, L, LM):
+    """Was ein Wechsel der Politlinie kostet und wann er geht: {direkt, parlament: Stabilität; stabilitaet: jetzt; bedarf: nötige Unterstützung;
+    lage: laeuft | einberufbar | warten | ohne | None (ohne Daten-Mod unbekannt); monate: bis zum nächsten Parlament; tragbar}."""
+    preis, R = ((S["preise"].get("change_policy") or {}).get("stabilitaet")), S.get("parlament") or {}
+    direkt = preis * (1 + (LM.get("change_policy_cost_modifier") or 0)) if _num(preis) else None
+    im_parlament = direkt * R["anteil"] if _num(direkt) and _num(R.get("anteil")) else None
+    stab, tage, her = L.get("stability"), L.get("remaining_parliament_days"), L.get("months_since_last_parliament_called")
+    lage, monate = None, None
+    if LM and (not LM.get("has_a_parliamentary_system") or LM.get("parliament_abolished")):
+        lage = "ohne"
+    elif _num(tage) and tage > 0:
+        lage = "laeuft"
+    elif _num(her) and _num(R.get("frist")):
+        lage, monate = ("einberufbar", 0) if her > R["frist"] else ("warten", int(R["frist"] - her) + 1)
+    return {"direkt": direkt, "parlament": im_parlament, "stabilitaet": stab if _num(stab) else None, "lage": lage, "monate": monate,
+            "bedarf": LM.get("parliament_request_issue_support_needed"),
+            "tragbar": not (_num(stab) and _num(im_parlament)) or stab - im_parlament >= 0}
+
+
+def wechsel_text(w):
+    """Ein Satz: wie und wann der Wechsel geht und was er kostet."""
+    if not _num(w.get("direkt")):
+        return ""
+    if not _num(w.get("parlament")) or w["lage"] == "ohne":
+        return ue(t"Ein Wechsel kostet {_de(w['direkt'], 0)} Stabilität – ohne Parlament nicht zu empfehlen.")
+    preis = ue(t"kostet dort rund {_de(w['parlament'], 0)} Stabilität, direkt wären es {_de(w['direkt'], 0)}")
+    if not w["tragbar"]:
+        return ue(t"Erst Stabilität aufbauen: Der Wechsel im Parlament {preis}; jetzt sind {_de(w['stabilitaet'], 0)} da.")
+    if w["lage"] == "laeuft":
+        return ue(t"Das Parlament tagt: „Um Gesetzesänderungen bitten“ ({preis}).")
+    if w["lage"] == "einberufbar":
+        return ue(t"Ein Parlament einberufen und dort „Um Gesetzesänderungen bitten“ ({preis}).")
+    if w["lage"] == "warten":
+        return ue(t"Im nächsten Parlament, einberufbar in {w['monate']} Monaten ({preis}).")
+    return ue(t"Nur im Parlament ({preis}).")
+
+
 # ---------------------------------------------------------------- Erste Schritte und Abweichungen
 def erste_schritte(vorschlaege, n=ERSTE):
     """Die ersten n Handlungen: je Bereich (ERSTE_REIHE) der erste Vorschlag, in dieser Reihenfolge (REGELN["erste_schritte"]).
@@ -918,6 +974,7 @@ def _build(last, voll, vg, names, wp, tv, nb, gr, live):
     # ---- je Schwerpunkt
     fokusse = {}
     diplo = _diplomatie(S, last, F, L, live, nb, gr, nm, P)
+    wechsel = politik_wechsel(S, L, LM)
     for fk in wirtschaftsplan.FOKUS:
         C = fokus_kontext(fk, wp, mt)
         AF = achsen_fokus(S, list(sv), C)
@@ -925,14 +982,14 @@ def _build(last, voll, vg, names, wp, tv, nb, gr, live):
         guenstig = {a["pol"]: a["pol_name"] for a in top}
         unguenstig = {a["gegen"]: a["pol_name"] for a in top}
         fokusse[fk] = _fokus(fk, C, S, top, guenstig, unguenstig, plaetze_alle, personen, kab_status, gesetze_jetzt, pol_status,
-                             staende, priv_status, gew, reformen_jetzt, ref_status, ref_offen, sv, LM, wp, tv, diplo, pi, nm)
+                             staende, priv_status, gew, reformen_jetzt, ref_status, ref_offen, sv, LM, wp, tv, diplo, pi, nm, wechsel)
     # an die Seite: nur gezeigte Einträge (Status nicht „nicht für uns“), ohne Rohbedingungen und Beschreibung (steht im Wiki)
     return {
         "datum": meta.get("datum"), "mod_datum": live.get("datum"), "mit_mod": bool(live),
         "fokus_namen": {k: ue(v[0]) for k, v in wirtschaftsplan.FOKUS.items()}, "themen": {k: v[0] for k, v in techbaum.THEMA_REGEL.items()},
         "stand_namen": {s: nm(s) for s in sorted({e["stand"] for e in S["privilegien"].values()}
                                                   | {x for g in S["gesetze"].values() for p in g["pol"].values() for x in p["staende"]})},
-        "punkte": PUNKTE, "regeln": REGELN, "preise": S["preise"], "defines": S["defines"],
+        "punkte": PUNKTE, "regeln": REGELN, "preise": S["preise"], "defines": S["defines"], "wechsel": {**wechsel, "text": wechsel_text(wechsel)},
         "einfluss": pi, "einfluss_monat": L.get("monthly_political_influence") if _num(L.get("monthly_political_influence")) else None,
         "kabinett": {"plaetze": plaetze, "offen": offen, "personen": personen,
                      "aktionen": {k: _seite(K[k], kab_status[k], kab_bed[k], wiki_o("cabinet_actions", k)) for k in kab_bed},
@@ -983,7 +1040,7 @@ def _seite(e, st, bed, wiki, knapp=False):
 
 
 def _fokus(fk, C, S, top, guenstig, unguenstig, plaetze, personen, kab_status, gesetze_jetzt, pol_status, staende, priv_status,
-           gew, reformen_jetzt, ref_status, ref_offen, sv, LM, wp, tv, diplo, pi, nm):
+           gew, reformen_jetzt, ref_status, ref_offen, sv, LM, wp, tv, diplo, pi, nm, wechsel):
     K = S["kabinett"]
     pk_kab = {}
     for k, st in kab_status.items():
@@ -1017,6 +1074,8 @@ def _fokus(fk, C, S, top, guenstig, unguenstig, plaetze, personen, kab_status, g
         vj = (werte.get(pj) or leer)[0]
         kand = [p for p in werte if p != pj and pol_status[(lk, p)] in VORSCHLAGBAR and direkt(werte[p]) and werte[p][0] > vj]
         best = max(kand, key=lambda p: (werte[p][0], pol_status[(lk, p)] == "m", pol[p]["n"])) if kand else pj
+        if (werte.get(best) or leer)[0] - vj < LOHNT:        # der Wechsel ist seinen Preis nicht wert
+            best = pj
         w = werte.get(best) or leer
         ges.append({"gesetz": lk, "jetzt": pj, "vorschlag": best, "abweichung": best != pj, "status": pol_status.get((lk, best)),
                     "warnungen": _warnungen(pol[best]["w"], staende, nm, pol[pj]["w"] if pj in pol else None) if best != pj else [],
@@ -1106,7 +1165,6 @@ def _fokus(fk, C, S, top, guenstig, unguenstig, plaetze, personen, kab_status, g
     forschung = forschung_liste(tf)
     # Erste Schritte
     preise = S["preise"]
-    pol_preis = (preise.get("set_policy") or {}).get("zahl")
     priv_preis = (preise.get("grant_privilege") or {}).get("zahl")
     kab_preis = (preise.get("set_cabine_action") or {}).get("zahl")
     tausch_preis = (preise.get("replace_cabinet_member") or {}).get("zahl")
@@ -1147,10 +1205,16 @@ def _fokus(fk, C, S, top, guenstig, unguenstig, plaetze, personen, kab_status, g
     for g in ges:
         if g["abweichung"] and not g["warnungen"]:
             pol = S["gesetze"][g["gesetz"]]["pol"]
-            V["politlinie"].append({"text": ue(t"„{pol[g['vorschlag']]['n']}“ ({S['gesetze'][g['gesetz']]['n']}) statt "
-                                            t"„{pol[g['jetzt']]['n'] if g['jetzt'] in pol else nm(g['jetzt'])}“"),
-                                    "warum": "; ".join(g["gruende"][:2]), "kosten": einfluss_text(pol_preis), "einfluss": pol_preis,
-                                    "link": "#startstrategie"})
+            # nur über das Parlament, und nur, wenn es jetzt geht und die Stabilität reicht – sonst steht der Vorschlag samt Weg in der Liste
+            if wechsel["lage"] in ("laeuft", "einberufbar") and wechsel["tragbar"] and _num(wechsel["parlament"]):
+                neu, alt = pol[g["vorschlag"]]["n"], pol[g["jetzt"]]["n"] if g["jetzt"] in pol else nm(g["jetzt"])
+                was = ue(t"„{neu}“ ({S['gesetze'][g['gesetz']]['n']}) statt „{alt}“")
+                unterst = (ue(t" Nötig: {_de(wechsel['bedarf'] * 100, 0)} % Parlamentsunterstützung, sie wird dabei verbraucht.")
+                           if _num(wechsel["bedarf"]) else "")
+                V["politlinie"].append({
+                    "text": ue(t"Im Parlament beantragen: {was}") if wechsel["lage"] == "laeuft" else ue(t"Parlament einberufen und dort beantragen: {was}"),
+                    "warum": "; ".join(g["gruende"][:2]) + ". " + wechsel_text(wechsel) + unterst,
+                    "kosten": ue(t"{_de(wechsel['parlament'], 0)} Stabilität – im Parlament; direkt {_de(wechsel['direkt'], 0)}"), "link": "#startstrategie"})
             break
     for p in sorted([p for p in priv if p["vorschlag"] and not p["warnungen"]], key=lambda p: -p["punkte"])[:1]:
         V["privileg"].append({"text": ue(t"„{PR[p['vorschlag']]['n']}“ ({nm(p['stand'])}) gewähren"),

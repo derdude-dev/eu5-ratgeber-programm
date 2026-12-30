@@ -175,10 +175,11 @@ def fremde_veraltet(db, geprueft):
     return out
 
 
-def ingest(db, path, names, log=print, lock=None, force=False):
+def ingest(db, path, names, log=print, lock=None, force=False, spieler=None):
     """Liest einen Spielstand ein, wenn er neu oder geändert ist. Gibt eine Kurzmeldung zurück.
     lock: nur um die Datenbankzugriffe - das Zerlegen (25-60 s) läuft ohne, damit die Webseite antwortet.
-    force: auch einlesen, wenn derselbe Stand schon da ist (fremde Märkte nachladen, 02.10.)."""
+    force: auch einlesen, wenn derselbe Stand schon da ist (fremde Märkte nachladen, 02.10.).
+    spieler: Name des Spielers an diesem Rechner (Mehrspieler: welches Land unseres ist)."""
     guard = lock or contextlib.nullcontext()
     st = os.stat(path)
     with guard:
@@ -204,7 +205,7 @@ def ingest(db, path, names, log=print, lock=None, force=False):
         sv = SaveFile(path)
         # fremde Märkte in Handelsreichweite (Liste aus dem Daten-Mod) mit vollem Marktbild – nur diese, alle 130 Märkte
         # kosteten 36 s und 9 MB je Spielstand (gemessen 02.10.)
-        s = snapshot.build(sv, names, fremde=lambda tag: fremde.get(tag, []))
+        s = snapshot.build(sv, names, fremde=lambda tag: fremde.get(tag, []), lokal=spieler)
         m = s["meta"]
         msg = ue(t"{m['land']} {m['datum']} ({time.time() - t0:.0f} s)")
     with guard:

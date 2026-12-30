@@ -31,7 +31,7 @@ import re
 import time
 from pathlib import Path
 
-from . import besonderheiten, ingame_kacheln, ingame_symbole, ingame_tips as tips, livelog, pfade, sprache, wirtschaftsplan
+from . import besonderheiten, ingame_kacheln, ingame_symbole, ingame_tips as tips, livelog, livetexte, pfade, sprache, wirtschaftsplan
 from .sprache import ue
 
 MOD_DIR = "eu5_ratgeber_daten"
@@ -283,7 +283,7 @@ def _tabelle(S, F):
             L = G.get(g["gesetz"]) or {}
             pol = L.get("pol") or {}
             z.append((ik.gesetz_sym(g["gesetz"]) + (L.get("n") or g["gesetz"]), (pol.get(g["jetzt"]) or {}).get("n") or g["jetzt"],
-                      (pol.get(g["vorschlag"]) or {}).get("n") or g["vorschlag"], "; ".join(g.get("gruende", [])[:2] + g.get("warnungen", [])[:1]),
+                      (pol.get(g["vorschlag"]) or {}).get("n") or g["vorschlag"], "; ".join(g.get("gruende", [])[:2] + g.get("warnungen", [])[:1] + [x for x in [(S.get("wechsel") or {}).get("text")] if x]),
                       ik.ansicht("laws")))
     for p in F.get("privilegien") or []:
         if p.get("vorschlag"):
@@ -525,10 +525,7 @@ def schreiben(t, ordner=None):
             return None
     except OSError:
         pass
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_bytes(neu)
-    os.replace(tmp, p)
+    livetexte.ersetzen(ordner, p, neu)
     return p
 
 

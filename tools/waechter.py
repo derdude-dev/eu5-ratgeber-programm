@@ -24,7 +24,7 @@ import time
 from ctypes import wintypes
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from eu5ratgeber import pfade  # noqa: E402
+from eu5ratgeber import livetexte, pfade  # noqa: E402
 
 ROOT = pfade.paket_ordner()
 LOGDATEI = os.path.join(pfade.daten_ordner(), "waechter.log")
@@ -84,6 +84,28 @@ def prozesse(name):
 
 def spiel_laeuft():
     return bool(prozesse(SPIEL))
+
+
+def spiel_start():
+    """Startzeit des Spiels (Unix-Sekunden); None, wenn es nicht läuft, 0, wenn Windows sie nicht verrät."""
+    pids = prozesse(SPIEL)
+    if not pids:
+        return None
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k32.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+    k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    h = k32.OpenProcess(0x1000, False, pids[0])              # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return 0
+    try:
+        t = [wintypes.FILETIME() for _ in range(4)]
+        if not k32.GetProcessTimes(h, *(ctypes.byref(x) for x in t)):
+            return 0
+        return ((t[0].dwHighDateTime << 32) + t[0].dwLowDateTime) / 1e7 - 11644473600
+    finally:
+        k32.CloseHandle(h)
 
 
 def port_offen(port):
@@ -148,6 +170,25 @@ def ratgeber_starten():
         subprocess.Popen(befehl, cwd=ordner, stdin=subprocess.DEVNULL, stdout=aus, stderr=aus, creationflags=flags, close_fds=True)
 
 
+AUFRAEUMEN = {"offen": True}
+
+
+def aufraeumen():
+    """Einmal nach jedem Spiel und beim Start des Wächters: Texte der Seitenleiste leeren, falls der Ratgeber es nicht mehr konnte (abgestürzt,
+    beendet) – sonst weicht im Mehrspieler die Prüfsumme ab (livetexte.py). Solange ein Ratgeber läuft, macht er das selbst."""
+    if not AUFRAEUMEN["offen"] or ratgeber_laeuft():
+        return
+    try:
+        if livetexte.leeren():
+            log("Seitenleiste im Spiel: Texte geleert")
+    except OSError as e:                         # Datei gerade gelesen: im nächsten Takt wieder
+        if AUFRAEUMEN["offen"] != str(e):
+            log(f"Seitenleiste im Spiel: Texte nicht geleert ({type(e).__name__}: {e})")
+        AUFRAEUMEN["offen"] = str(e) or True
+        return
+    AUFRAEUMEN["offen"] = False
+
+
 def pruefen(sitzung):
     """Ein Durchlauf. sitzung = {pid: [starts, letzter Start]} der laufenden Spielsitzungen (wird fortgeschrieben)."""
     pids = prozesse(SPIEL)
@@ -155,7 +196,9 @@ def pruefen(sitzung):
         log(f"Spiel beendet (Prozess {alt}) – der Ratgeber beendet sich selbst")
         del sitzung[alt]
     if not pids:
+        aufraeumen()
         return
+    AUFRAEUMEN["offen"] = True
     pid = pids[0]
     starts, zuletzt = sitzung.setdefault(pid, [0, 0.0])
     if ratgeber_laeuft() or (starts and time.monotonic() - zuletzt < ANLAUF):

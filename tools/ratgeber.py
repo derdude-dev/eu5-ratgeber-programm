@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from eu5ratgeber import bevoelkerung, gamedata, history, livelog, pfade, spielversion, wissen, wissen_voll  # noqa: E402
 from eu5ratgeber import wiki  # noqa: E402  (Mechanik-Wiki, 30.10.)
 from eu5ratgeber import techbaum  # noqa: E402  (Ansicht Fortschritte, 30.10.)
+from eu5ratgeber import livetexte, sitzung  # noqa: E402  (Mehrspieler, Mod 0.32)
 from eu5ratgeber import ingame  # noqa: E402  (Seitenleiste im Spiel, Mod 0.26, 02.11.)
 import waechter  # noqa: E402  (läuft das Spiel? – Hintergrundbetrieb, 03.11.)
 from eu5ratgeber.sprache import ue  # noqa: E402
@@ -77,6 +78,7 @@ class PortBelegt(Exception):
 
 def beenden(grund):
     log(ue(t"{grund} – Ratgeber wird beendet"))
+    texte_leeren()                   # auch bei laufendem Spiel: ohne Programm leert sie später vielleicht niemand
     with lock:                       # keine Datenbank-Schreibung mittendrin abbrechen
         SERVER.shutdown()
 
@@ -173,7 +175,7 @@ def scan(db, names, stable):
             stable[path] = sig            # erst beim nächsten Durchlauf, wenn unverändert
             continue
         try:
-            history.ingest(db, path, names, log, lock)    # Sperre nur um die Datenbankzugriffe
+            history.ingest(db, path, names, log, lock, spieler=SITZUNG.name)    # Sperre nur um die Datenbankzugriffe
         except Exception as e:           # ein kaputter Stand soll den Wächter nicht stoppen
             log(ue(t"{os.path.basename(path)}: FEHLER {e}"))
 
@@ -190,6 +192,10 @@ def scan_und_schreiben(db, names, stable, wis):
     scan(db, names, stable)
     if spielstaende(db) == vorher:
         return False
+    if READER["r"]:                              # Mehrspieler: der neueste Spielstand sagt, welches Land unseres ist (Spielername)
+        with lock:
+            r = db.execute("SELECT tag FROM momentaufnahmen ORDER BY eingelesen DESC LIMIT 1").fetchone()
+        READER["r"].land_melden(r and r[0])
     ingame_schreiben(db, names, wis)
     return True
 
@@ -211,7 +217,8 @@ def read_log(db, reader):
 
 
 def _read_log_stueck(db, reader):
-    recs = reader.read_new()
+    SITZUNG.lesen(waechter.spiel_start() or None)
+    recs = reader.read_new()                     # Zeilen der Mitspieler überspringt der Leser (livelog.LogReader._mein)
     klicks = [r for r in recs if r["art"] == "browser"]
     if klicks:
         browser_klick(klicks)
@@ -264,7 +271,7 @@ def fremde_nachladen(db, names):
             try:
                 if history.is_text_save(path) and history.peek_meta(path) == (pid, datum):
                     log(ue(t"fremde Märkte: {os.path.basename(path)} ({datum}) wird neu eingelesen"))
-                    history.ingest(db, path, names, log, lock, force=True)
+                    history.ingest(db, path, names, log, lock, force=True, spieler=SITZUNG.name)
                     break
             except Exception as e:
                 log(ue(t"{os.path.basename(path)}: FEHLER {e}"))
@@ -303,11 +310,44 @@ def browser_wenn_bereit(sekunden=180):
     log(ue(t"Seite antwortet nach {sekunden} s nicht: http://127.0.0.1:{PORT}"))
 
 
+# Mehrspieler (Mod 0.32): Texte stehen nur während einer Partie im Mod, damit die Prüfsumme beim Start bei allen gleich ist (livetexte.py)
+SITZUNG = sitzung.SitzungsLog()
+READER = {"r": None}                 # Leser der debug.log: läuft eine Partie?
+LEEREN = {"offen": True}             # noch nicht (erfolgreich) geleert
+
+
+def texte_frei():
+    """Dürfen Texte einer Partie im Mod stehen? Nur, solange im Spiel eine läuft (debug.log dieser Spielsitzung)."""
+    r, start = READER["r"], waechter.spiel_start()
+    if start is None or r is None or not r.partie:
+        return False
+    try:
+        return os.path.getmtime(r.path) >= start         # sonst Log der vorigen Sitzung: das Spiel startet gerade
+    except OSError:
+        return False
+
+
+def texte_leeren():
+    """Leere Texte wiederherstellen; scheitert es (Datei gerade gelesen), versucht es der Wächter-Faden im nächsten Takt wieder."""
+    try:
+        if livetexte.leeren():
+            log(ue("Seitenleiste im Spiel: Texte geleert (keine Partie geladen)"))
+        LEEREN["offen"] = False
+    except OSError as e:
+        if not LEEREN.get("gemeldet"):
+            log(ue(t"Seitenleiste im Spiel: Texte nicht geleert ({type(e).__name__}: {e}) – im Mehrspieler scheitert dann das Beitreten"))
+        LEEREN.update(offen=True, gemeldet=True)
+
+
 def ingame_schreiben(db, names, wis):
     """Seitenleiste im Spiel (Mod 0.26): Texte aller Schwerpunkte für die Partie der laufenden Sitzung neu schreiben
     (eu5ratgeber/ingame.py). Nur, wenn der Mod mit Seitenleiste installiert ist; ein Fehler hält den Wächter nicht an."""
     if not (ingame.mod_ordner() / ingame.GUI_DATEI).exists():
         return
+    if not texte_frei():
+        texte_leeren()
+        return
+    LEEREN.update(offen=True, gemeldet=False)
     try:
         with lock:
             pid = ingame.aktuelle_partie(db, AKTIV["land"])
@@ -343,6 +383,7 @@ def watcher(db, names, reader, wis=None):
     # alte Momentaufnahmen im Format zurückliegen – ohne „dateien“ ordnet live_gehoert den Daten-Mod keiner Partie zu (31.10.: nach
     # einer debug.log von 88 MB zeigte die Seite sonst minutenlang „ohne Daten-Mod“)
     BROWSER.update(aktiv=True, start=_sekunde(time.localtime()))    # Knopf „Im Browser öffnen“ (Mod 0.28) ab hier
+    READER["r"], reader.sitzung = reader, SITZUNG
     t = threading.Thread(target=scan, args=(db, names, None), daemon=True)
     t.start()
     read_log(db, reader)
@@ -353,7 +394,7 @@ def watcher(db, names, reader, wis=None):
     # 10–15 s an – im Schnitt 10 s Wartezeit bei POLL = 20 plus 1,6 s Rechnen). Texte erst schreiben, wenn ein Takt nichts Neues
     # brachte: der Monat steht dann vollständig im Log; bei schnellem Spiel (jeder Takt bringt Neues) spätestens nach 10 s, und
     # höchstens alle SCHREIB_ABSTAND s (Rechnen ~1,5 s unter der Sperre – Prüfung 03.11.).
-    offen, naechster, geschrieben = None, 0.0, 0.0
+    offen, naechster, geschrieben, frei = None, 0.0, 0.0, texte_frei()
     while True:
         try:
             if ENDE.is_set():                    # Hintergrund: Spiel weg – debug.log ein letztes Mal, dann Ende (spiel_pruefen)
@@ -361,6 +402,15 @@ def watcher(db, names, reader, wis=None):
                 beenden(ENDE_GRUND["text"])
                 return
             neu = read_log(db, reader)
+            if texte_frei() != frei:             # Partie geladen: gleich schreiben; zurück im Hauptmenü: leeren
+                frei = not frei
+                if frei and SITZUNG.mehrspieler:
+                    log(ue("Mehrspieler: Werte der Mitspieler werden nicht übernommen"))
+                ingame_schreiben(db, names, wis)
+                offen, geschrieben = None, time.monotonic()
+                continue
+            if not frei and LEEREN["offen"]:
+                texte_leeren()
             if neu and offen is None:
                 offen = time.monotonic()
             if (offen is not None and (not neu or time.monotonic() - offen >= 10)
@@ -545,6 +595,10 @@ def main():
         # pythonw hat kein stderr: Ausnahmen (auch in Threads) sonst spurlos – in die Logdatei
         sys.stderr = open(LOGDATEI, "a", encoding="utf-8", buffering=1)
     pruefung_aktualisieren()                     # vor dem Einlesen: Warnung steht oben im Konsolenfenster
+    # vor dem Laden: das Spiel bildet die Prüfsumme rund 15 s nach dem Start. Läuft es länger, entscheidet der Wächter-Faden (Neustart in der Partie)
+    laeuft_seit = waechter.spiel_start()
+    if a.befehl == "start" and (laeuft_seit is None or time.time() - laeuft_seit < 60):
+        texte_leeren()
     db = history.connect(DB_PATH)
     names = gamedata.Names()
     log(ue(t"Datenbank {DB_PATH}"))

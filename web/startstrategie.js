@@ -134,8 +134,8 @@ function ssGesetze(S, F) {
   return ssKarte(`${ssLink(S, "laws", "Gesetze")} und ${ssLink(S, "policies", "Politlinien")} <span class="hint">${ab.length} Vorschläge</span>`,
     ssTabelle(["Gesetz", "Jetzt eingestellt", "Vorschlag", "Warum (Spielwerte)", "Bezug zum Schwerpunkt"], ab.map(zeile))
     + (rest.length ? `<details class="ssbed"><summary>unverändert – ${rest.length} Gesetze</summary>${ssTabelle(["Gesetz", "Jetzt eingestellt", "Vorschlag", "Wirkung jetzt", "Bezug zum Schwerpunkt"], rest.map(zeile))}</details>` : ""),
-    `Kosten laut prices: „${esc(P.set_policy?.name || "")}“ ${esc(P.set_policy?.text || "–")}, „${esc(P.change_policy?.name || "")}“ ${esc(P.change_policy?.text || "–")}
-     – welcher Preis beim Wechsel gilt, zeigt das Spiel. „gutgeheißen von“ = estate_preferences der Spieldatei (Wirkung im Spiel nicht beschrieben).
+    `${S.wechsel?.text && ab.length ? `<b>${esc(S.wechsel.text)}</b><br>` : ""}Preis eines Wechsels laut Spieldatei: ${esc(P.change_policy?.text || "–")}, dazu Modifikatoren; über „Um Gesetzesänderungen bitten“
+     im Parlament ein Bruchteil davon. Nur ein Gesetz ohne Politlinie kostet ${esc(P.set_policy?.text || "–")}. „gutgeheißen von“ = estate_preferences der Spieldatei (Wirkung im Spiel nicht beschrieben).
      ${esc(S.regeln.gesetze)} Quellen: laws (Politlinien mit country_modifier, years, potential, allow), advances (unlock_policy), Spielstand.`);
 }
 

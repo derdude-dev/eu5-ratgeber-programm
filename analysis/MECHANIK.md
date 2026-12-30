@@ -683,8 +683,11 @@ liefern ab Mod 0.12 die Aufschlüsselungs-Texte der Spieloberfläche (…Info/�
     `replace_cabinet_member` 20 Politischer Einfluss.
 - **Politlinien** (`laws/readme.txt`): ein Gesetz enthält mehrere Politlinien, eine gilt; `years` = Zeit bis zur vollen Wirkung
   („Modifiers will be scaled by how much of this time is completed“); `INJECT:<gesetz>` fügt Politlinien hinzu. Preise:
-  `set_policy` „Politlinie festlegen“ 20 Politischer Einfluss, `change_policy` „Politlinie annehmen“ Stabilität 100 und
-  Rechtschaffenheit 10 – welcher beim Wechsel gilt, steht nicht in den Dateien. `estate_preferences`: Wirkung nicht beschrieben.
+  `set_policy` 20 Politischer Einfluss (Gesetz ohne Politlinie), `change_policy` (Wechsel) Stabilität 100 und Rechtschaffenheit 10, mal
+  1 + `change_policy_cost_modifier`; im Spiel gesehen: 80 bei −0,195 (Nutzer 30.12.). **Billiger im Parlament:** `ask_for_law_changes`
+  („Um Gesetzesänderungen bitten“) nimmt denselben Preis × 0,2 (`price_modifier`, Grund „Parlamentsdebatte“), also 16 statt 80. Braucht ein
+  tagendes Parlament und Unterstützung ≥ `parliament_request_support` (Modifikator `parliament_request_issue_support_needed`, 0,5; Grenzen
+  0,1 bis 1), die dabei verbraucht wird. Ganz ohne Stabilität geht es laut Dateien nicht; der Endpreis im Parlament ist im Spiel ungeprüft. `estate_preferences`: Wirkung nicht beschrieben.
 - **Freischaltung:** `unlock_cabinet_action`, `unlock_policy`, `unlock_law`, `unlock_estate_privilege`,
   `unlock_government_reform` stehen nur in `advances` (14/24/44/18/23 Einträge in 1.4.6); Bedingungen fragen sie mit
   `has_unlocked_<art>_trigger = { type = … }` ab. Was kein Fortschritt freischaltet, kommt aus Ereignissen oder Effekten.
