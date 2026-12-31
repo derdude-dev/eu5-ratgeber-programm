@@ -13,8 +13,10 @@ Außerdem liest er die Monatszeilen des Daten-Mods aus logs/debug.log mit (Echtz
 """
 import argparse
 import glob
+import gzip
 import json
 import os
+import shutil
 import sys
 import threading
 import time
@@ -27,6 +29,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from eu5ratgeber import bevoelkerung, gamedata, history, livelog, pfade, spielversion, wissen, wissen_voll  # noqa: E402
 from eu5ratgeber import wiki  # noqa: E402  (Mechanik-Wiki, 30.10.)
 from eu5ratgeber import techbaum  # noqa: E402  (Ansicht Fortschritte, 30.10.)
+from eu5ratgeber import karte, pdxtools  # noqa: E402  (Ansicht Karte und Knopf zu PDX Tools, 31.12.)
 from eu5ratgeber import livetexte, sitzung  # noqa: E402  (Mehrspieler, Mod 0.32)
 from eu5ratgeber import ingame  # noqa: E402  (Seitenleiste im Spiel, Mod 0.26, 02.11.)
 import waechter  # noqa: E402  (läuft das Spiel? – Hintergrundbetrieb, 03.11.)
@@ -452,6 +455,14 @@ def laeuft_schon():
     return waechter.port_offen(PORT)
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False          # zweiter Server am selben Port -> Fehler statt stiller Doppelung
+    # Warteschlange für neue Verbindungen (31.12.): Standard sind 5, die Seite holt aber 14 Skripte auf einmal. Unter Last (Einlesen) wies
+    # Windows die übrigen ab, und ganze Ansichten fehlten (ERR_CONNECTION_REFUSED).
+    request_queue_size = 128
+    daemon_threads = True
+
+
 def make_handler(db, names, wis):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -470,10 +481,66 @@ def make_handler(db, names, wis):
             except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
                 pass                      # Browser hat die Seite schon verlassen
 
+        def send_gz(self, d):
+            data = json.dumps(d, ensure_ascii=False).encode("utf-8")
+            gz = "gzip" in self.headers.get("Accept-Encoding", "")
+            self.send(200, gzip.compress(data, 5) if gz else data, kopf={"Content-Encoding": "gzip"} if gz else None)
+
+        def send_datei(self, pfad, ctype):
+            """Große Datei in Stücken senden (Kartenbild 9 MB, Spielstände bis 450 MB)."""
+            try:
+                with open(pfad, "rb") as f:
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    shutil.copyfileobj(f, self.wfile, 1 << 20)
+            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                pass
+
+        def eigener_rechner(self):
+            """Aufruf über 127.0.0.1 oder localhost? Eine fremde Seite, deren Name auf 127.0.0.1 zeigt, bekommt nichts und kann nichts auslösen."""
+            return self.headers.get("Host", "").rsplit(":", 1)[0] in ("127.0.0.1", "localhost")
+
+        def get_karte(self, u, q):
+            """Ansicht Karte und Übergabe an PDX Tools; False, wenn die Adresse nicht dazugehört."""
+            pid = q.get("partie", [""])[0]
+            if u.path == "/api/karte":
+                try:
+                    k = karte.holen(db, lock, pid, log=log)
+                    if not k:
+                        self.send(404, {"fehler": ue("Zu dieser Partie gibt es keinen lesbaren Spielstand mehr. Die Karte kommt mit dem nächsten Spielstand.")})
+                        return True
+                    with lock:
+                        wir = db.execute("SELECT land_id FROM momentaufnahmen WHERE partie_id=? ORDER BY jahr DESC LIMIT 1", (pid,)).fetchone()
+                    self.send_gz(karte.antwort(k, names, wir and wir[0]))
+                except (OSError, ValueError, KeyError) as e:
+                    log(ue(t"Karte: FEHLER {type(e).__name__}: {e}"))
+                    self.send(500, {"fehler": ue(t"Die Karte ließ sich nicht lesen: {e}")})
+            elif u.path == "/api/karte/bild":
+                if os.path.exists(karte.BILD):
+                    self.send_datei(karte.BILD, "image/png")
+                else:
+                    self.send(404, {"fehler": ue("Das Kartenbild des Spiels wurde nicht gefunden.")})
+            elif u.path == "/api/pdxtools":
+                a = pdxtools.anbieten(karte.dateien(pid), PORT, alle=q.get("alle", [""])[0] == "1")
+                self.send(200 if a else 404, a or {"fehler": ue("Zu dieser Partie gibt es keinen lesbaren Spielstand mehr.")})
+            elif r := pdxtools.anfrage(u.path):
+                if r[0] == "seite":
+                    self.send(200, r[1], "text/html; charset=utf-8")
+                else:
+                    self.send_datei(r[1], "application/octet-stream")
+            else:
+                return False
+            return True
+
         def do_GET(self):
+            if not self.eigener_rechner():
+                return self.send(404, {"fehler": ue("nicht gefunden")})
             u = urlparse(self.path)
             q = parse_qs(u.query)
-            if u.path in ("/", "/wiki", "/techbaum"):    # eigene Ansichten (30.10., web/ansichten.js) auf derselben Seite
+            if u.path in ("/", "/wiki", "/techbaum", "/karte"):    # eigene Ansichten (30.10., web/ansichten.js) auf derselben Seite
                 with open(WEB, "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
             if u.path.endswith(".js") and "/" not in u.path[1:]:      # app.js, browser.js aus web/
@@ -527,19 +594,20 @@ def make_handler(db, names, wis):
                     d = techbaum.api(db, q.get("partie", [""])[0], WISSEN_VOLL, names, wis)
                 if not d:
                     return self.send(404, {"fehler": ue("Partie unbekannt")})
-                data = json.dumps(d, ensure_ascii=False).encode("utf-8")
-                if "gzip" in self.headers.get("Accept-Encoding", ""):
-                    import gzip
-                    return self.send(200, gzip.compress(data, 5), kopf={"Content-Encoding": "gzip"})
-                return self.send(200, data)
+                return self.send_gz(d)
             if u.path == "/api/pruefung":          # Spiel-Update erkannt? (Warnung oben auf der Seite)
                 return self.send(200, PRUEFUNG)
             if u.path == "/api/namen":             # Anzeigenamen für Schlüssel (Lokalisierung)
                 keys = q.get("k", [""])[0].split(",")
                 return self.send(200, {k: names(k) for k in keys[:5000] if k})
+            if self.get_karte(u, q):
+                return None
             self.send(404, {"fehler": ue("nicht gefunden")})
 
         def do_POST(self):
+            if not self.eigener_rechner():
+                self.close_connection = True                      # der Inhalt bleibt ungelesen
+                return self.send(404, {"fehler": ue("nicht gefunden")})
             u = urlparse(self.path)
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             try:
@@ -619,10 +687,9 @@ def main():
     # Webseite sofort, Einlesen im Hintergrund (viele neue Stände können Minuten dauern; ebenso eine lange debug.log – 31.10.:
     # 88 MB nach 19 Spielmonaten, die Seite kam erst nach Minuten, weil read_log vor dem Server lief)
     threading.Thread(target=watcher, args=(db, names, reader, wis), daemon=True).start()
-    ThreadingHTTPServer.allow_reuse_address = False      # zweiter Server am selben Port -> Fehler statt stiller Doppelung
     global SERVER
     try:
-        srv = SERVER = ThreadingHTTPServer(("127.0.0.1", PORT), make_handler(db, names, wis))
+        srv = SERVER = Server(("127.0.0.1", PORT), make_handler(db, names, wis))
     except OSError as e:
         log(ue(t"Port {PORT} ist belegt ({e}) - läuft schon ein Ratgeber? Kein zweiter Start."))
         return

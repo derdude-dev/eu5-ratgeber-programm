@@ -6,4 +6,4 @@ PROGRAMM_VERSION: die Exe. Eine Korrektur nur am Programm erhöht nur diese Numm
 Die Geschichte der Mod-Versionen steht in tools/build_mod.py.
 """
 MOD_VERSION = "0.32.0"       # 30.12.: Mehrspieler (Nutzer: „ja“) – Zeilen je Spieler gekennzeichnet, leere Texte außerhalb einer Partie
-PROGRAMM_VERSION = "0.32.0"
+PROGRAMM_VERSION = "0.33.0"   # 31.12.: Ansicht Karte mit Zeitraffer, Knopf „In PDX Tools öffnen“ (Mod unverändert)

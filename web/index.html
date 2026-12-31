@@ -376,6 +376,32 @@ ol.tb-weg, ul.tb-frei, ul.tb-q, ul.tb-gr, ol.tb-gr { margin: 2px 0; padding-left
   .tb-grid { grid-template-columns: minmax(0, 1fr); }
   .tb-detail { order: -1; position: static; max-height: none; }
 }
+/* Karte (31.12., karte.js): Leiste, Karte mit Liste rechts, unten der Zeitraffer – füllt genau das Fenster */
+#ansicht_karte { padding: 12px 20px; gap: 10px; color-scheme: light dark; }
+.kt-leiste { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.kt-suche { position: relative; flex: 1 1 200px; max-width: 320px; } .kt-suche input { width: 100%; }
+#kt-treffer { position: absolute; z-index: 6; top: 100%; left: 0; right: 0; padding: 6px; display: grid; gap: 2px; box-shadow: 0 6px 20px #0004; }
+#kt-treffer button { text-align: left; border-color: transparent; } #kt-treffer button:hover { background: var(--soft); }
+.kt-pdx { display: flex; gap: 10px; align-items: center; margin-left: auto; }
+.kt { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; height: calc(100vh - var(--kt_top, 60px) - 150px); min-height: 420px; }
+.kt-karte { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); min-height: 0; }
+#kt-bild { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; } #kt-bild:active { cursor: grabbing; }
+.kt aside { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-height: 0; }
+.kt aside .card { overflow-y: auto; max-height: 46vh; } #kt-liste { max-height: none; }
+.kt aside td { white-space: normal; } .kt aside td + td { white-space: nowrap; } #kt-ort td + td { white-space: normal; } .kt a { color: var(--accent); } .kt aside h3:not(:first-child) { margin-top: 12px; }
+#kt-liste tr[data-rang] { cursor: pointer; } #kt-liste tr[data-rang]:hover { background: var(--soft); }
+.kt-wer { margin-bottom: 8px; }
+.kt-f { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid #0003; }
+.kt-zoom { position: absolute; top: 10px; left: 10px; display: grid; gap: 4px; } .kt-zoom button { background: var(--card); min-width: 34px; }
+#kt-tipp { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font-size: 13px; max-width: 280px; box-shadow: 0 4px 14px #0003; }
+#kt-meldung { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; max-width: min(90%, 460px); text-align: center; }
+#kt-legende { position: absolute; left: 10px; bottom: 10px; padding: 8px 12px; font-size: 12px; max-width: 420px; }
+#kt-legende i { display: inline-block; width: 140px; height: 10px; border-radius: 3px; margin: 0 8px; vertical-align: -1px; }
+#kt-zeit { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 14px; } #kt-zeit input { flex: 1 1 260px; padding: 0; accent-color: var(--accent); }
+#kt-datum { min-width: 84px; font-variant-numeric: tabular-nums; } #kt-zeit .hint { margin: 0; min-width: 130px; }
+@media (max-width: 900px) { .kt { grid-template-columns: minmax(0, 1fr); height: auto; } .kt-karte { height: 60vh; } .kt aside { grid-template-rows: none; } }
+/* [hidden] gewinnt sonst nicht gegen display: grid/flex */
+#ansicht_karte [hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -403,5 +429,6 @@ ol.tb-weg, ul.tb-frei, ul.tb-q, ul.tb-gr, ol.tb-gr { margin: 2px 0; padding-left
 <script src="/ansichten.js"></script>
 <script src="/wiki.js"></script>
 <script src="/techbaum.js"></script>
+<script src="/karte.js"></script>
 </body>
 </html>

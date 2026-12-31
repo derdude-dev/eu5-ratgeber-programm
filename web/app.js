@@ -3223,6 +3223,7 @@ async function load() {
     render(d);
     if (typeof renderBrowser === "function") renderBrowser(d.meta.partie_id);   // browser.js: alle Daten
     if (typeof techbaumNeu === "function") techbaumNeu(d);                      // techbaum.js: neuer Stand -> Ansicht Fortschritte
+    if (typeof karteNeu === "function") karteNeu(d);                            // karte.js: neuer Spielstand -> Ansicht Karte
     if (typeof equalizeTiles === "function") equalizeTiles();
     window.scrollTo(0, y);
   }

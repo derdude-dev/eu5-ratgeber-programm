@@ -4,11 +4,11 @@ Strategieberater für Europa Universalis V. Das Programm liest deine laufende Pa
 
 Dieses Repo enthält das Programm. Die Seitenleiste kommt aus dem Mod EU5 Ratgeber im Steam Workshop. Ohne den Mod zeigt das Programm nur die Seite im Browser.
 
-**Stand:** in Entwicklung, noch nicht veröffentlicht. Seitenleiste auf Deutsch und Englisch, die Seite im Browser vorerst nur auf Deutsch.
+**Stand:** veröffentlicht, in Entwicklung. Seitenleiste auf Deutsch und Englisch, die Seite im Browser vorerst nur auf Deutsch.
 
 ## Wie es arbeitet
 
-Der Mod schreibt jeden Spielmonat Werte ins Log des Spiels. Das Programm liest dieses Log und die Spielstände, rechnet und schreibt die Texte für die Seitenleiste. Es läuft nur auf deinem Rechner und schickt nichts ins Internet. Es enthält keine Spieldateien, sondern liest sie aus deiner Installation.
+Der Mod schreibt jeden Spielmonat Werte ins Log des Spiels. Das Programm liest dieses Log und die Spielstände, rechnet und schreibt die Texte für die Seitenleiste. Es läuft nur auf deinem Rechner und schickt nichts ins Internet. Nur dein Klick auf „In PDX Tools öffnen“ (Ansicht Karte) öffnet [pdx.tools](https://pdx.tools), eine Seite anderer Entwickler, und übergibt ihr den Spielstand im Browser. Es enthält keine Spieldateien, sondern liest sie aus deiner Installation.
 
 Voraussetzungen: Windows, Europa Universalis V über Steam, Startoption `-force_text_save`.
 

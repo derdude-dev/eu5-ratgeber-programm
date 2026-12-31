@@ -16,6 +16,7 @@ from . import sprache
 from . import techbaum                       # Ansicht Fortschritte (30.10.): Vorschlag je Schwerpunkt für Forschung/Empfehlungen
 from . import gruendung                      # Kachel Ländergründung (30.10.)
 from . import startstrategie                 # Kachel Startstrategie (31.10.)
+from . import karte                          # Ansicht Karte (31.12.)
 from .savefile import SaveFile
 from .sprache import ue
 
@@ -211,6 +212,10 @@ def ingest(db, path, names, log=print, lock=None, force=False, spieler=None):
     with guard:
         if s is not None:
             store_location_list(db, sv)
+            try:                                 # Ansicht Karte (31.12.): nur der neueste Stand je Partie; ein Fehler dort hält das Einlesen nicht auf
+                karte.speichern(db, sv)
+            except Exception as e:               # noqa: BLE001
+                log(ue(t"Karte: FEHLER {type(e).__name__}: {e}"))
             db.execute("INSERT OR REPLACE INTO momentaufnahmen (partie_id, datum, land_id, partie, jahr, tag, land, "
                        "datei, eingelesen, json, format) VALUES (?,?,?,?,?,?,?,?,?,?,?)", (
                            m["partie_id"], m["datum"], m["land_id"], m["partie"], jahr(m["datum"]), m["tag"], m["land"],
