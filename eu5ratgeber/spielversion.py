@@ -150,11 +150,13 @@ def ueberdeckung_aktuell(rel, basis=None, mod=MOD):
     return _ohne_marke(lies(os.path.join(mod, rel))) == lies(spiel)
 
 
-def spielstand_binaer():
-    """Steht der neueste Spielstand nicht im Textformat? Dann fehlt die Startoption -force_text_save, und das Programm kann ihn nicht lesen."""
-    from . import history                                   # hier: history bindet spielversion ein
+def spielstand_unlesbar():
+    """Ist der neueste Spielstand binär und nicht umzuwandeln? Nach einem Spielpatch möglich, bis rakaly nachzieht; dann hilft die Startoption
+    -force_text_save. Vor dem ersten Versuch (history.ingest) gibt es noch keine Meldung."""
+    from . import binaer, history                           # hier: history bindet spielversion ein
     try:
-        return not history.is_text_save(max((os.path.join(SAVES, n) for n in os.listdir(SAVES) if n.endswith(".eu5")), key=os.path.getmtime))
+        neu = max((os.path.join(SAVES, n) for n in os.listdir(SAVES) if n.endswith(".eu5")), key=os.path.getmtime)
+        return not history.is_text_save(neu) and (not binaer.programm() or binaer.schluessel(neu) in binaer.FEHLER)
     except (OSError, ValueError):                           # kein Ordner oder noch kein Spielstand
         return False
 
@@ -170,8 +172,8 @@ def pruefen(mod=None):
     mod = mod or pfade.mod_ordner()
     st, lv, mi = steam(), log_version(), mod_info(mod)
     out = {"warnungen": [], "steam": st, "spiel": lv, "mod": {k: v for k, v in mi.items() if k != "basis"}}
-    if spielstand_binaer():
-        out["warnungen"].append({"stufe": "hoch", "text": ue("Der neueste Spielstand ist nicht im Textformat, der Ratgeber kann ihn nicht lesen."),
+    if spielstand_unlesbar():
+        out["warnungen"].append({"stufe": "hoch", "text": ue("Der neueste Spielstand ist binär gespeichert, und der Ratgeber kann ihn nicht umwandeln (neue Spielversion?)."),
                                  "tun": ue("In Steam die Startoption -force_text_save eintragen, das Spiel neu starten und neu speichern.")})
     if not mi:
         if pfade.eingefroren():

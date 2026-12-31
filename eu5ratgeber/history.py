@@ -12,7 +12,7 @@ import time
 import zlib
 
 from . import armee, besonderheiten, empfehlungen, handel, krieg, kriegsplan, nachbarn, snapshot, wirtschaftsplan
-from . import sprache
+from . import binaer, sprache
 from . import techbaum                       # Ansicht Fortschritte (30.10.): Vorschlag je Schwerpunkt für Forschung/Empfehlungen
 from . import gruendung                      # Kachel Ländergründung (30.10.)
 from . import startstrategie                 # Kachel Startstrategie (31.10.)
@@ -120,14 +120,15 @@ def connect(path):
 
 def is_text_save(path):
     with open(path, "rb") as f:
-        head = f.read(31).decode("ascii", "replace")
-    return head.startswith("SAV") and head[15:19] == "0004"
+        return binaer.ist_text(f.read(31))
 
 
 def peek_meta(path):
-    """(playthrough_id, datum) aus dem metadata-Block am Dateianfang, ohne die Datei zu parsen."""
+    """(playthrough_id, datum) aus dem metadata-Block am Dateianfang, ohne die Datei zu parsen. Auch bei binären Spielständen."""
     with open(path, "rb") as f:
         head = f.read(65536)
+    if not binaer.ist_text(head):
+        return binaer.meta(head)
     pid = re.search(rb'\n\tplaythrough_id="([^"]+)"', head)
     dat = re.search(rb"\n\tdate=(\d+\.\d+\.\d+)", head)
     return (pid.group(1).decode(), dat.group(1).decode()) if pid and dat else (None, None)
@@ -184,26 +185,29 @@ def ingest(db, path, names, log=print, lock=None, force=False, spieler=None):
     guard = lock or contextlib.nullcontext()
     st = os.stat(path)
     with guard:
-        row = db.execute("SELECT mtime, groesse FROM dateien WHERE pfad=?", (path,)).fetchone()
+        row = db.execute("SELECT mtime, groesse, ergebnis FROM dateien WHERE pfad=?", (path,)).fetchone()
         fremde = reichweite_ids(db)
     if not force and row and row[0] == st.st_mtime and row[1] == st.st_size:
-        return None
+        # Binäre, die nicht zu lesen waren (bis 0.34 alle): je Programmstart ein neuer Versuch, ein neues Programm kann sie vielleicht lesen
+        if not row[2].startswith("bin") or binaer.schluessel(path) in binaer.FEHLER:
+            return None
     name = os.path.basename(path)
-    known = None
-    if is_text_save(path):
-        pid, datum = peek_meta(path)
-        with guard:
-            known = db.execute("SELECT land FROM momentaufnahmen WHERE partie_id=? AND datum=? AND format >= ?",
-                               (pid, datum, SNAPSHOT_FORMAT)).fetchone() if pid else None
-    s = None
-    if not is_text_save(path):
-        msg = ue("binär - übersprungen (Startoption -force_text_save fehlt?)")
-    elif known and not force:
+    pid, datum = peek_meta(path)
+    with guard:
+        known = db.execute("SELECT land FROM momentaufnahmen WHERE partie_id=? AND datum=? AND format >= ?",
+                           (pid, datum, SNAPSHOT_FORMAT)).fetchone() if pid else None
+    s = sv = None
+    if not known or force:
+        t0 = time.time()
+        try:
+            sv = SaveFile(path)
+        except binaer.NichtLesbar as e:
+            binaer.FEHLER[binaer.schluessel(path)] = str(e)
+            msg = ue(t"binär, nicht lesbar ({e})")
+    if known and not force:
         # Autosaves rotieren per Umbenennen - derselbe Stand ist schon eingelesen
         msg = ue(t"{known[0]} {datum} schon vorhanden")
-    else:
-        t0 = time.time()
-        sv = SaveFile(path)
+    elif sv:
         # fremde Märkte in Handelsreichweite (Liste aus dem Daten-Mod) mit vollem Marktbild – nur diese, alle 130 Märkte
         # kosteten 36 s und 9 MB je Spielstand (gemessen 02.10.)
         s = snapshot.build(sv, names, fremde=lambda tag: fremde.get(tag, []), lokal=spieler)

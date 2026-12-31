@@ -10,7 +10,7 @@ Dieses Repo enthält das Programm. Die Seitenleiste kommt aus dem Mod EU5 Ratgeb
 
 Der Mod schreibt jeden Spielmonat Werte ins Log des Spiels. Das Programm liest dieses Log und die Spielstände, rechnet und schreibt die Texte für die Seitenleiste. Es läuft nur auf deinem Rechner und schickt nichts ins Internet. Nur dein Klick auf „In PDX Tools öffnen“ (Ansicht Karte) öffnet [pdx.tools](https://pdx.tools), eine Seite anderer Entwickler, und übergibt ihr den Spielstand im Browser. Es enthält keine Spieldateien, sondern liest sie aus deiner Installation.
 
-Voraussetzungen: Windows, Europa Universalis V über Steam, Startoption `-force_text_save`.
+Voraussetzungen: Windows, Europa Universalis V über Steam.
 
 ## Starten
 
@@ -22,7 +22,9 @@ Aus dem Quelltext (Python 3.14, nur Standardbibliothek):
 python tools/ratgeber.py start --browser
 ```
 
-Exe bauen: PyInstaller in einem venv unter `../Exe_bau/venv` installieren, dann `python tools/build_exe.py`.
+Spielstände: Das Spiel speichert binär. [rakaly](https://github.com/rakaly/cli) (MIT) macht daraus Text und liegt dem fertigen Programm bei. Wer aus dem Quelltext startet, legt `rakaly.exe` aus Release 0.8.29 in den Ordner `rakaly/` oder setzt in Steam die Startoption `-force_text_save`.
+
+Exe bauen: `rakaly.exe` wie oben ablegen, PyInstaller in einem venv unter `../Exe_bau/venv` installieren, dann `python tools/build_exe.py`.
 
 ## Aufbau
 
@@ -41,4 +43,4 @@ Kein offizielles Produkt von Paradox Interactive. Europa Universalis V ist eine 
 
 ## English
 
-A strategy advisor for Europa Universalis V. This repository holds the companion program for the EU5 Ratgeber mod. The in-game panel and the browser page are available in German and English. Download: [Releases](https://github.com/derdude-dev/eu5-ratgeber-programm/releases), instructions: `release/README_en.txt`. MIT license.
+A strategy advisor for Europa Universalis V. This repository holds the companion program for the EU5 Ratgeber mod. The in-game panel and the browser page are available in German and English. Download: [Releases](https://github.com/derdude-dev/eu5-ratgeber-programm/releases), instructions: `release/README_en.txt`. To run from source, put `rakaly.exe` 0.8.29 into `rakaly/` or set the launch option `-force_text_save`. MIT license.

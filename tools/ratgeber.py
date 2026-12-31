@@ -273,7 +273,7 @@ def fremde_nachladen(db, names):
     for pid, datum in alt:
         for path in sorted(glob.glob(os.path.join(glob.escape(SAVES), "*.eu5")), key=os.path.getmtime, reverse=True):
             try:
-                if history.is_text_save(path) and history.peek_meta(path) == (pid, datum):
+                if history.peek_meta(path) == (pid, datum):
                     log(ue(t"fremde Märkte: {os.path.basename(path)} ({datum}) wird neu eingelesen"))
                     history.ingest(db, path, names, log, lock, force=True, spieler=SITZUNG.name)
                     break

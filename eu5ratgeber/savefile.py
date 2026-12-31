@@ -1,4 +1,4 @@
-"""Gezielter Zugriff auf einen EU5-Text-Spielstand.
+"""Gezielter Zugriff auf einen EU5-Spielstand (Text; ein binärer wird vorher umgewandelt, binaer.py).
 
 Ein Durchlauf über die Datei merkt sich Anfang und Ende aller Blöcke bis INDEX_DEPTH
 (z. B. countries/database/382). Zeichenketten werden dabei als Ganzes übersprungen, damit
@@ -14,7 +14,7 @@ Klammern darin nicht zählen. Danach wird nur zerlegt, was gebraucht wird.
 import re
 import time
 
-from . import pdx
+from . import binaer, pdx
 from .sprache import ue
 
 INDEX_DEPTH = 3
@@ -27,12 +27,13 @@ class SaveFile:
         t0 = time.time()
         self.path = path
         with open(path, "rb") as f:
-            self.data = f.read()
+            text = binaer.ist_text(f.read(31))
+            f.seek(0)
+            self.data = f.read() if text else None
+        if not text:
+            self.data = binaer.text(path)
         nl = self.data.find(b"\n")
         self.header = self.data[:nl].decode("ascii", "replace")
-        # Kopf: SAV02 + 10 Zeichen + Format (0004 = Text, 0006 = binär gepackt) + ...
-        if self.header[15:19] != "0004":
-            raise ValueError(ue(t"Kein Text-Spielstand (Kopf {self.header}) - Startoption -force_text_save setzen"))
         self.blocks = {}     # "a/b/c" -> (start, end) ; start = Position von '{', end = nach '}'
         self.children = {}   # "a/b"   -> [(key, start, end), ...]
         self._index(nl + 1)

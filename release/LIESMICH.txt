@@ -8,17 +8,14 @@ EINRICHTEN
 
 1. Mod EU5 Ratgeber im Steam Workshop abonnieren und im Spiel unter „Mods & DLC“
    im Playset einschalten.
-2. In Steam: Rechtsklick auf Europa Universalis V, Eigenschaften, Startoptionen:
-   -force_text_save
-   Ohne diese Option kann das Programm die Spielstände nicht lesen.
-3. Vor dem Entpacken: Rechtsklick auf die Zip-Datei, Eigenschaften, unten „Zulassen“
+2. Vor dem Entpacken: Rechtsklick auf die Zip-Datei, Eigenschaften, unten „Zulassen“
    anhaken. Sonst fragt Windows bei jedem Start nach.
-4. Den Ordner an einen festen Ort legen, zum Beispiel unter Dokumente.
+3. Den Ordner an einen festen Ort legen, zum Beispiel unter Dokumente.
    Das Programm läuft aus diesem Ordner.
-5. „EU5 Ratgeber.exe“ doppelt anklicken. Beim ersten Start fragt es, ob es künftig
+4. „EU5 Ratgeber.exe“ doppelt anklicken. Beim ersten Start fragt es, ob es künftig
    mit dem Spiel starten soll, und baut sein Spielwissen auf. Das dauert etwa eine
    halbe Minute.
-6. Spiel starten, einen Spielstand laden oder speichern. Danach in der Seitenleiste
+5. Spiel starten, einen Spielstand laden oder speichern. Danach in der Seitenleiste
    „Aktualisieren“ drücken.
 
 WARNUNG VON WINDOWS
@@ -44,6 +41,10 @@ GUT ZU WISSEN
 - „In PDX Tools öffnen“ auf der Karte öffnet pdx.tools, eine Seite anderer Entwickler,
   und übergibt ihr deinen Spielstand im Browser. Das geschieht nur auf deinen Klick.
 - Nach einem Spiel-Update kann der Mod ein Update brauchen.
+- Die Startoption -force_text_save ist seit 0.35 nicht mehr nötig. Ohne sie sind die
+  Spielstände viel kleiner. Kann das Programm die Spielstände nach einem Spiel-Update
+  nicht lesen, zeigt es eine Warnung. Dann hilft die Option bis zur nächsten Version:
+  in Steam Rechtsklick auf das Spiel, Eigenschaften, Startoptionen.
 - Der Ratgeber endet mit dem Browser-Tab, läuft das Spiel, mit dem Spiel.
   Hängt er doch einmal: „Ratgeber beenden.bat“.
 - Daten und Protokolle liegen in %LOCALAPPDATA%\EU5 Ratgeber\data.
@@ -58,4 +59,5 @@ ABSCHALTEN UND ENTFERNEN
 LIZENZ
 
 MIT, siehe LICENSE.txt. Das Foto im Mod und das Programmsymbol stehen unter CC BY 2.0,
-siehe NOTICE.txt.
+siehe NOTICE.txt. Zum Lesen der Spielstände liegt rakaly bei (Ordner _internal\rakaly),
+ein Programm anderer Entwickler, ebenfalls MIT: https://github.com/rakaly/cli

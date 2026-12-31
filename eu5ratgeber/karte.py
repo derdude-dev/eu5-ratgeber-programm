@@ -160,12 +160,10 @@ def _ablegen(db, pid, k):
 
 def dateien(pid, ordner=None):
     """Lesbare Spielstände einer Partie, neueste zuerst und je Datum einer: [{pfad, name, datum, groesse}]."""
-    from .history import is_text_save, peek_meta
+    from .history import peek_meta
     out = {}
     for pfad in glob.glob(os.path.join(glob.escape(ordner or spielversion.SAVES), "*.eu5")):
         try:
-            if not is_text_save(pfad):
-                continue
             p, datum = peek_meta(pfad)
             if p == pid and datum not in out:
                 out[datum] = {"pfad": pfad, "name": os.path.basename(pfad), "datum": datum, "groesse": os.path.getsize(pfad)}

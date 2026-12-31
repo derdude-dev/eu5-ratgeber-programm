@@ -3197,7 +3197,7 @@ async function loadPartien() {
   const sel = $("#partie"), keep = sel.value || store.get("partie");
   sel.innerHTML = ps.map(p => `<option value="${esc(p.id)}">${esc(p.name)} – ${esc(p.land)} (bis ${esc(p.bis)}, ${p.anzahl})</option>`).join("");
   if (ps.some(p => p.id === keep)) sel.value = keep;
-  if (!ps.length) $("#main").innerHTML = `<div class="empty">Noch keine Spielstände eingelesen. Startoption <code>-force_text_save</code> setzen und speichern.</div>`;
+  if (!ps.length) $("#main").innerHTML = `<div class="empty">Noch keine Spielstände eingelesen. Im Spiel einmal speichern.</div>`;
   return ps.length;
 }
 

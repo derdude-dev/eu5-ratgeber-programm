@@ -8,17 +8,14 @@ SETUP
 
 1. Subscribe to the mod EU5 Ratgeber in the Steam Workshop and enable it in the game
    under “Mods & DLCs” in your playset.
-2. In Steam: right-click Europa Universalis V, Properties, Launch Options:
-   -force_text_save
-   Without this option the program cannot read your saves.
-3. Before you unzip: right-click the zip file, Properties, tick “Unblock” at the bottom.
+2. Before you unzip: right-click the zip file, Properties, tick “Unblock” at the bottom.
    Otherwise Windows asks every time you start it.
-4. Put the folder in a permanent place, for example under Documents.
+3. Put the folder in a permanent place, for example under Documents.
    The program runs from this folder.
-5. Double-click “EU5 Ratgeber.exe”. On the first start it asks whether it should start
+4. Double-click “EU5 Ratgeber.exe”. On the first start it asks whether it should start
    with the game from now on, and it builds its game knowledge. That takes about half
    a minute.
-6. Start the game, load or save a game. Then press “Refresh” in the panel.
+5. Start the game, load or save a game. Then press “Refresh” in the panel.
 
 WARNING FROM WINDOWS
 
@@ -46,6 +43,10 @@ GOOD TO KNOW
 - “Open in PDX Tools” on the map opens pdx.tools, a site by other developers, and hands
   it your save in the browser. That only happens when you click it.
 - After a game update the mod may need an update.
+- The launch option -force_text_save is no longer needed since 0.35. Without it saves are
+  much smaller. If the program cannot read your saves after a game update, it shows a
+  warning. Then the option helps until the next version: in Steam right-click the game,
+  Properties, Launch Options.
 - The advisor ends with the browser tab, or with the game while the game is running.
   Should it ever hang: “Ratgeber beenden.bat”.
 - Data and logs are in %LOCALAPPDATA%\EU5 Ratgeber\data.
@@ -60,4 +61,5 @@ TURN OFF AND REMOVE
 LICENSE
 
 MIT, see LICENSE.txt. The photo in the mod and the program icon are under CC BY 2.0,
-see NOTICE.txt.
+see NOTICE.txt. To read the saves the program comes with rakaly (folder
+_internal\rakaly), a tool by other developers, also MIT: https://github.com/rakaly/cli

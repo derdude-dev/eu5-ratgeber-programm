@@ -10,6 +10,7 @@ Ordner statt Einzeldatei: startet schneller, entpackt sich nicht bei jedem Start
 öfter anschlagen. Kein Konsolenfenster (--windowed), Meldungen stehen in der Logdatei. Gebaut wird nur, was die Exe braucht: Python-Teile
 findet PyInstaller über tools/programm.py, dazu web/ und die Mechanik-Notizen für das Wiki.
 """
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,10 @@ NAME = pfade.PROGRAMM
 PYINSTALLER = BAU / "venv" / "Scripts" / "pyinstaller.exe"
 # nur Standardbibliothek; was das Programm nicht nutzt, bleibt draußen (kleiner, weniger Angriffsfläche für Fehlalarme)
 OHNE = ("tkinter", "unittest", "pydoc", "pdb", "doctest", "lib2to3", "test", "xmlrpc", "ftplib", "imaplib", "smtplib", "poplib")
+
+# macht aus binären Spielständen Text (eu5ratgeber/binaer.py), aus dem Release v0.8.29 von https://github.com/rakaly/cli, nicht im Repo
+RAKALY = ROOT / "rakaly" / "rakaly.exe"
+RAKALY_SHA256 = "5ef7bcef067cc91b669dba7596ad6b2b2666e28a9711cfeb2ffd84ec077e8574"
 
 VERSIONSDATEI = """VSVersionInfo(
   ffi=FixedFileInfo(filevers=({v}, 0), prodvers=({v}, 0), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
@@ -47,6 +52,8 @@ VERSIONSDATEI = """VSVersionInfo(
 def main():
     if not PYINSTALLER.exists():
         raise SystemExit(f"PyInstaller fehlt: {PYINSTALLER}")
+    if not RAKALY.exists() or hashlib.sha256(RAKALY.read_bytes()).hexdigest() != RAKALY_SHA256:
+        raise SystemExit(f"Fehlt oder ist nicht die geprüfte Fassung: {RAKALY}")
     t = version.PROGRAMM_VERSION
     (BAU / "version.txt").write_text(VERSIONSDATEI.format(v=", ".join(t.split(".")), t=t), encoding="utf-8")
     befehl = [str(PYINSTALLER), "--noconfirm", "--clean", "--windowed", "--onedir", "--name", NAME,
@@ -55,7 +62,8 @@ def main():
               "--icon", str(ROOT / "assets" / "ratgeber.ico"),
               "--add-data", f"{ROOT / 'web'};web", "--add-data", f"{ROOT / 'analysis' / 'MECHANIK.md'};analysis",
               "--add-data", f"{ROOT / 'eu5ratgeber' / 'texte_en.json'};eu5ratgeber",
-              "--add-data", f"{ROOT / 'eu5ratgeber' / 'texte_seite_en.json'};eu5ratgeber"]
+              "--add-data", f"{ROOT / 'eu5ratgeber' / 'texte_seite_en.json'};eu5ratgeber",
+              "--add-data", f"{ROOT / 'rakaly'};rakaly"]
     befehl += [x for m in OHNE for x in ("--exclude-module", m)]
     subprocess.run(befehl + [str(ROOT / "tools" / "programm.py")], check=True)
     ordner = ZIEL / NAME

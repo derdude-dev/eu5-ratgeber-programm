@@ -1076,7 +1076,7 @@
 "Noch keine Live-Werte (ab Daten-Mod 0.12).": "No live values yet (since data mod 0.12).",
 "Noch keine Partie eingelesen.": "No campaign read yet.",
 "Noch keine Rohdaten (der Spielstand wird im Format 4 neu eingelesen).": "No raw data yet (the save is being read again in format 4).",
-"Noch keine Spielstände eingelesen. Startoption <code>-force_text_save</code> setzen und speichern.": "No saves read yet. Set the launch option <code>-force_text_save</code> and save the game.",
+"Noch keine Spielstände eingelesen. Im Spiel einmal speichern.": "No saves read yet. Save once in the game.",
 "Noch keine Werte – der Armeebuilder braucht die Monatswerte des Daten-Mods.": "No values yet – army planning needs the monthly values of the data mod.",
 "Noch keine laufende Forschung mit Aufschlüsselung im Daten-Mod (ab 0.16).": "No current research with a breakdown in the data mod yet (since 0.16).",
 "November": "November",
