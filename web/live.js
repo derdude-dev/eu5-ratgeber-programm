@@ -118,7 +118,7 @@ function val(k, v, M) {
     return sgn(v, Math.abs(v) < 1 ? 3 : 2);
   }
   if (typeof v !== "number") return esc(String(v ?? "–"));
-  if (isFlag(k) && (v === 0 || v === 1)) return v ? "ja" : "nein";
+  if (isFlag(k) && (v === 0 || v === 1)) return v ? ue("ja") : ue("nein");
   return fmt(v, Math.abs(v) >= 100 ? 1 : 3);
 }
 const label = (k, M) => M && M[k]?.name ? `${esc(M[k].name)} <span class="code">${esc(k)}</span>` : deL(k);

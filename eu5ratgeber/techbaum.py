@@ -808,7 +808,7 @@ def stand(S, last, F, vg, names=None, live=None, gelernt=None):
             spaeter = z_jetzt is not None and a.get("z") is not None and a["z"] > z_jetzt
             ok = (a["fo"] == gew) if gew else (True if spaeter else None)
             baum.append([ue(t"Konzentration im Zeitalter auf „{KONZENTRATION.get(a['fo'], a['fo'])}“ (for; Spielstand: "
-                         t"{KONZENTRATION.get(gew, gew) if gew else ue('noch nicht gewählt') if spaeter else 'unbekannt'})"), ok, []])
+                         t"{KONZENTRATION.get(gew, gew) if gew else ue('noch nicht gewählt') if spaeter else ue('unbekannt')})"), ok, []])
             teile.append(ok)
         fuer_uns = _und(teile)
         allow = None

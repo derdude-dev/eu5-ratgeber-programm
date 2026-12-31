@@ -1107,7 +1107,7 @@ def _option(W, P, F, key, e, d, pot, pok, eigene, owner_von, mit_besitz, format1
         w = x.get("werte") or {}
         dv, cs = w.get("defensive_alliance_strength"), w.get("country_strength")
         besitzer.append({
-            "tag": t, "name": nm(t), "orte": len(orte), "beispiele": [nm(o) for o in orte[:6]],
+            "tag": t, "name": nm(t), "orte": len(orte), "beispiele": [nm(o) for o in orte[:6]], "schluessel": orte,
             "untertan": t in untertanen, "verbuendet": t in verb, "oberherr": t == F.get("oberherr"),
             "ampel": b.get("stufe"), "gruende": b.get("gruende") or [], "hinweise": b.get("hinweise") or [],
             "verhaeltnis": b.get("verhaeltnis"), "unendlich": b.get("unendlich"),

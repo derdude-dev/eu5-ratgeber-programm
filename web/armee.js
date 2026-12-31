@@ -65,7 +65,7 @@ function armeeKachel(d) {
     <p class="hint">Ziele aus dem Kriegsplan (Kachel Nachbarn und Kriegsgelegenheiten): Kriegsgrund vorhanden, bald oder schaffbar.</p></div>`;
 
   const stand = q => q.gebaut ? `${q.gebaut}× gebaut oder im Bau${num(q.belegt) ? `, ${fmt(q.belegt * 100, 0)} % besetzt` : ""}` : q.frei ? `<span class="pos">frei, nicht gebaut</span>`
-    : (q.durch || []).length ? `Fortschritt ${q.durch.map(a => `„${esc(a.name)}“${typeof grLink === "function" ? grLink("techbaum/" + a.key, "🔬") : ""}`).join(" oder ")} nötig`
+    : (q.durch || []).length ? `Fortschritt ${q.durch.map(a => `„${esc(a.name)}“${typeof grLink === "function" ? grLink("techbaum/" + a.key, "🔬") : ""}`).join(ue(" oder "))} nötig`
     : "nicht frei";
   const quellen = `<div class="card"><h3>Mannstärke</h3>
     <p class="hint">Laut Spiel kommt Mannstärke aus Mannstärke-Gebäuden oder bestimmten Fortschritten. Ohne Mannstärke lassen sich keine

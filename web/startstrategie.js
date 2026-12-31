@@ -7,7 +7,7 @@
 // grBaum/grLink aus gruendung.js (Skript davor).
 
 const SS_STATUS = { a: ["pos", "jetzt eingestellt"], m: ["pos", "möglich – alle Bedingungen erfüllt"],
-  v: ["", "sichtbar – ob jetzt wählbar, im Spiel prüfen"], u: ["hint", "unklar – Sichtbarkeit nicht auswertbar"], g: ["neg", "gesperrt"] };
+  v: ["", "sichtbar – ob jetzt wählbar, im Spiel prüfen"], u: ["hint", "unklar – Sichtbarkeit nicht auswertbar"], g: ["neg", ue("gesperrt")] };
 const ssSt = s => { const [c, t] = SS_STATUS[s] || ["hint", "?"]; return `<span class="${c}" title="${esc(t)}">${s === "a" ? "●" : s === "g" ? "✗" : s === "m" ? "✓" : "?"}</span>`; };
 const SS_FAEH = { adm: "Verwaltung", dip: "Diplomatie", mil: "Militär" };
 const SS_BEREICH = { kabinett: "Kabinett", forschung: "Forschung", politlinie: "Politlinie", privileg: "Privileg", bau: "Bau",
@@ -67,7 +67,7 @@ function startstrategieKachel(d) {
 
 function ssErste(S, F) {
   const xs = F.erste_schritte || [];
-  const li = xs.map(x => `<li><b>${esc(SS_BEREICH[x.bereich] || x.bereich)}:</b> ${x.link ? `<a href="${esc(x.link)}">${esc(x.text)}</a>` : esc(x.text)}
+  const li = xs.map(x => `<li><b>${esc(SS_BEREICH[x.bereich] || wert(x.bereich))}:</b> ${x.link ? `<a href="${esc(x.link)}">${esc(x.text)}</a>` : esc(x.text)}
     ${x.warum ? `<div class="hint">${esc(x.warum)}</div>` : ""}${x.kosten ? `<div class="${x.sparen ? "neg" : "hint"}">Kosten: ${esc(x.kosten)}</div>` : ""}</li>`).join("");
   return ssKarte(`Erste Schritte – ${esc(F.name)}`, xs.length ? `<ol class="sserste">${li}</ol>` : `<p class="hint">Nichts zu ändern – alle Einstellungen passen zum Schwerpunkt.</p>`,
     `${esc(S.regeln.erste_schritte)} ${esc(S.regeln.abweichung)}`);
@@ -86,7 +86,7 @@ function ssKabinett(S, F) {
     const vor = !s.abweichung ? `<span class="pos">behalten</span> <span class="hint">${esc(s.grund || "")}</span>${min}`
       : `${s.vorschlag !== j.aktion ? `<b>${esc(name(s.vorschlag))}</b>${ssGL(a.wiki)} ${ssSt(a.status)}<div class="hint">${esc(s.grund || "")}</div>` : `<span class="pos">Aktion behalten</span>`}${min}`;
     const warum = s.vorschlag ? `${ssWirk(a.w)}${ssWarn(s.warnungen)}<div class="hint">Fähigkeit: ${esc(SS_FAEH[a.f] || a.f || "–")}${a.dauer ? ` · voll wirksam nach ${esc(a.dauer)}` : ""}${a.ziel?.length ? ` · Ziel: ${esc(a.ziel.join(", "))}` : ""}${a.mehrfach ? " · mehrfach möglich" : ""}${a.ende ? " · endet, wenn erfüllt" : ""}</div>${ssBed(a)}` : "–";
-    return [num(s.platz) ? String(s.platz + 1) : "neu", jetzt, vor, warum, ssBezug(s.punkte, s.gruende, s.nachteile)
+    return [num(s.platz) ? String(s.platz + 1) : ue("neu"), jetzt, vor, warum, ssBezug(s.punkte, s.gruende, s.nachteile)
       + (s.abweichung && s.vorschlag !== j.aktion && j.aktion ? `<div class="hint">jetzt: ${fmt(s.punkte_jetzt || 0, 0)} Punkte</div>` : "")];
   };
   const pers = (K.personen || []).map(p => `${esc(p.name)} <span class="hint">V ${fmt(p.adm, 0)} / D ${fmt(p.dip, 0)} / M ${fmt(p.mil, 0)}${p.im_kabinett ? ", im Kabinett" : ""}</span>`).join(" · ");
@@ -165,7 +165,7 @@ function ssPrivilegien(S, F) {
 
 function ssReformen(S, F) {
   const R = S.reformen || {}, KAT = R.katalog || {}, r = F.reform || {}, v = KAT[r.vorschlag] || {};
-  const jetzt = (R.jetzt || []).map(k => `${esc(KAT[k]?.n || k)}${ssGL(KAT[k]?.wiki)} <span class="hint">${fmt(r.jetzt_punkte?.[k] ?? 0, 0)} P.</span>`).join("<br>") || "keine";
+  const jetzt = (R.jetzt || []).map(k => `${esc(KAT[k]?.n || k)}${ssGL(KAT[k]?.wiki)} <span class="hint">${fmt(r.jetzt_punkte?.[k] ?? 0, 0)} P.</span>`).join("<br>") || ue("keine");
   const frei = num(R.offen) ? (R.offen ? `<b class="pos">${fmt(R.offen, 0)} frei</b>` : "kein Platz frei") : `<span class="hint">unbekannt (Daten-Mod)</span>`;
   const vor = r.vorschlag ? `${r.abweichung ? "" : `<span class="hint">für den nächsten freien Platz:</span> `}<b>${esc(v.n)}</b>${ssGL(v.wiki)} ${ssSt(v.status)}` : `<span class="hint">kein Vorschlag</span>`;
   const weitere = (r.weitere || []).map(k => `${ssSt(KAT[k]?.status)} ${esc(KAT[k]?.n || k)} <span class="hint">${fmt(r.alle?.[k] ?? 0, 0)} P.</span>`).join(" · ");
@@ -181,7 +181,7 @@ function ssReformen(S, F) {
 
 function ssGesellschaft(S, F) {
   const AX = Object.fromEntries((S.gesellschaft?.achsen || []).map(a => [a.key, a]));
-  const liste = xs => xs?.length ? xs.map(x => `${x.status ? ssSt(x.status) + " " : ""}${esc(x.art)} „${esc(x.name)}“ <span class="hint">${esc(x.wert || "")}</span>`).join("<br>") : `<span class="hint">–</span>`;
+  const liste = xs => xs?.length ? xs.map(x => `${x.status ? ssSt(x.status) + " " : ""}${esc(wert(x.art))} „${esc(x.name)}“ <span class="hint">${esc(x.wert || "")}</span>`).join("<br>") : `<span class="hint">–</span>`;
   const zeile = g => {
     const a = AX[g.achse] || {}, poln = p => p === a.l ? a.ln : p === a.r ? a.rn : p;
     const jetzt = `${fmt(g.wert, 0)} <span class="hint">(${g.pol_jetzt ? `${esc(poln(g.pol_jetzt))} ${fmt(Math.abs(g.wert), 0)}` : "Mitte"})</span>`
@@ -218,7 +218,7 @@ function ssForschung(S, F) {
 
 function ssDiplomatie(S) {
   const D = S.diplomatie || {}, def = S.defines || {}, P = S.preise || {};
-  const riv = (D.rivalen || []).map(r => `${esc(r.name)} <span class="hint">(ihre Meinung ${fmt(r.meinung_sie, 0)})</span>`).join(", ") || "keine";
+  const riv = (D.rivalen || []).map(r => `${esc(r.name)} <span class="hint">(ihre Meinung ${fmt(r.meinung_sie, 0)})</span>`).join(", ") || ue("keine");
   const rk = (D.rivalen_kandidaten || []).map(r => `${esc(r.name)} <span class="hint">${r.kb_gegen_uns ? "Kriegsgrund gegen uns, " : ""}ihre Meinung ${fmt(r.meinung_sie, 0)}</span>`).join(", ");
   const rr = Object.entries(D.rivalen_regeln || {}).map(([t, r]) => `${esc(r.n)}: ${r.enabled ? "eigene Bedingung, wer es als Rivalen wählen darf" : ""}${r.enabled && r.ai_rule ? "; " : ""}${r.ai_rule ? "Regel nur für die KI" : ""}`).join(" · ");
   const hf = D.heirat_faktoren || {};

@@ -7,7 +7,7 @@
 THEME.besonderheiten = { icon: "✨", color: "--c3", group: "ratgeber" };   // nach der Startstrategie im Bereich „Ratgeber“
 if (typeof EMPF_KACHEL !== "undefined") EMPF_KACHEL.besonderheiten = "Besonderheiten des Landes";
 
-const BES_STATUS = { researched: ["pos", "erforscht"], active: ["pos", "aktiv"], unlocked: ["pos", "freigeschaltet"] };
+const BES_STATUS = { researched: ["pos", ue("erforscht")], active: ["pos", ue("aktiv")], unlocked: ["pos", ue("freigeschaltet")] };
 const BES_ZEITALTER = z => { const m = String(z || "").match(/^age_(\d+)_/); return m ? `Zeitalter ${m[1]}` : ""; };
 
 function besonderheitenKachel(d) {

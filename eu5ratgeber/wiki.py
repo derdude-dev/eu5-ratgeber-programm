@@ -33,20 +33,20 @@ import os
 import re
 import threading
 
-from . import pfade
-from . import sprache
+from . import pfade, sprache
+from .sprache import ue
 
-FORMAT = 1           # Aufbau der Antwort /api/wiki (Zwischenspeicher _wiki_f<FORMAT>.json; neu gebaut auch, wenn wiki.py jünger ist)
+FORMAT = 2           # Aufbau der Antwort /api/wiki (Zwischenspeicher _wiki_f<FORMAT>.json; neu gebaut auch, wenn wiki.py jünger ist)
 MECHANIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "analysis", "MECHANIK.md")
 
 # ---------------------------------------------------------------- Themen ("Art") passend zu den Kacheln des Ratgebers
 ARTEN = [
-    ("wirtschaft", "Wirtschaft und Steuern"), ("handel", "Handel und Märkte"), ("produktion", "Produktion und Güter"),
-    ("bevoelkerung", "Bevölkerung und Gesellschaft"), ("staende", "Stände"), ("regierung", "Regierung und Verwaltung"),
-    ("diplomatie", "Diplomatie"), ("militaer", "Militär und Krieg"), ("seefahrt", "Seefahrt und Entdeckung"),
-    ("religion", "Religion"), ("kultur", "Kultur und Sprache"), ("forschung", "Forschung und Zeitalter"),
-    ("karte", "Karte und Orte"), ("charaktere", "Charaktere und Dynastien"), ("situationen", "Situationen und Ereignisse"),
-    ("spielsystem", "Spielsystem (Modifikatoren, Auslöser)"), ("sonstiges", "Sonstiges"),
+    ("wirtschaft", ue("Wirtschaft und Steuern")), ("handel", ue("Handel und Märkte")), ("produktion", ue("Produktion und Güter")),
+    ("bevoelkerung", ue("Bevölkerung und Gesellschaft")), ("staende", ue("Stände")), ("regierung", ue("Regierung und Verwaltung")),
+    ("diplomatie", ue("Diplomatie")), ("militaer", ue("Militär und Krieg")), ("seefahrt", ue("Seefahrt und Entdeckung")),
+    ("religion", ue("Religion")), ("kultur", ue("Kultur und Sprache")), ("forschung", ue("Forschung und Zeitalter")),
+    ("karte", ue("Karte und Orte")), ("charaktere", ue("Charaktere und Dynastien")), ("situationen", ue("Situationen und Ereignisse")),
+    ("spielsystem", ue("Spielsystem (Modifikatoren, Auslöser)")), ("sonstiges", ue("Sonstiges")),
 ]
 
 # Einordnung der Spielbegriffe (634 von 731 ohne family) - Regeln in dieser Reihenfolge, die erste greift:
@@ -144,55 +144,55 @@ LINK_ALLGEMEIN = {"country", "location", "province"}      # zählen bei der Mehr
 # Fortschritte (nächstes Paket „Fortschritte“), Produktionsmethoden; ohne Beschreibung: Kriegsziele, Entscheidungen, Merkmale,
 # Aufgebote; generic_actions (530 Bedien-Aktionen, Kosten statt Regeln).
 TYPEN = [
-    ("gesetz", "laws", "Gesetz", "Gesetze", "regierung", "law"),
-    ("reform", "government_reforms", "Regierungsreform", "Regierungsreformen", "regierung", "government_reform"),
-    ("staatsform", "government_types", "Staatsform", "Staatsformen", "regierung", "government_type"),
-    ("thronfolge", "heir_selections", "Thronfolge", "Thronfolgen", "regierung", "heir_selection"),
-    ("regentschaft", "regencies", "Regentschaft", "Regentschaften", "regierung", "regency"),
-    ("kabinettsaktion", "cabinet_actions", "Kabinettsaktion", "Kabinettsaktionen", "regierung", "cabinet_action"),
-    ("buerokratie", "bureaucracies", "Bürokratie", "Bürokratien", "regierung", "bureaucracy"),
-    ("parlament", "parliament_types", "Parlamentsart", "Parlamentsarten", "regierung", "parliament_type"),
-    ("parlamentsthema", "parliament_issues", "Parlamentsthema", "Parlamentsthemen", "regierung", "parliament_issue"),
-    ("parlamentsagenda", "parliament_agendas", "Parlamentsagenda", "Parlamentsagenden", "regierung", "parliament_agenda"),
-    ("gesellschaftswert", "societal_values", "Gesellschaftswert", "Gesellschaftswerte", "regierung", "societal_value"),
-    ("stand", "estates", "Stand", "Stände", "staende", "estate"),
-    ("privileg", "estate_privileges", "Standesprivileg", "Standesprivilegien", "staende", "estate_privilege"),
-    ("popart", "pop_types", "Pop-Art", "Pop-Arten", "bevoelkerung", "pop_type"),
-    ("beschaeftigung", "employment_systems", "Beschäftigungssystem", "Beschäftigungssysteme", "bevoelkerung",
+    ("gesetz", "laws", ue("Gesetz"), ue("Gesetze"), "regierung", "law"),
+    ("reform", "government_reforms", ue("Regierungsreform"), ue("Regierungsreformen"), "regierung", "government_reform"),
+    ("staatsform", "government_types", ue("Staatsform"), ue("Staatsformen"), "regierung", "government_type"),
+    ("thronfolge", "heir_selections", ue("Thronfolge"), ue("Thronfolgen"), "regierung", "heir_selection"),
+    ("regentschaft", "regencies", ue("Regentschaft"), ue("Regentschaften"), "regierung", "regency"),
+    ("kabinettsaktion", "cabinet_actions", ue("Kabinettsaktion"), ue("Kabinettsaktionen"), "regierung", "cabinet_action"),
+    ("buerokratie", "bureaucracies", ue("Bürokratie"), ue("Bürokratien"), "regierung", "bureaucracy"),
+    ("parlament", "parliament_types", ue("Parlamentsart"), ue("Parlamentsarten"), "regierung", "parliament_type"),
+    ("parlamentsthema", "parliament_issues", ue("Parlamentsthema"), ue("Parlamentsthemen"), "regierung", "parliament_issue"),
+    ("parlamentsagenda", "parliament_agendas", ue("Parlamentsagenda"), ue("Parlamentsagenden"), "regierung", "parliament_agenda"),
+    ("gesellschaftswert", "societal_values", ue("Gesellschaftswert"), ue("Gesellschaftswerte"), "regierung", "societal_value"),
+    ("stand", "estates", ue("Stand"), ue("Stände"), "staende", "estate"),
+    ("privileg", "estate_privileges", ue("Standesprivileg"), ue("Standesprivilegien"), "staende", "estate_privilege"),
+    ("popart", "pop_types", ue("Pop-Art"), ue("Pop-Arten"), "bevoelkerung", "pop_type"),
+    ("beschaeftigung", "employment_systems", ue("Beschäftigungssystem"), ue("Beschäftigungssysteme"), "bevoelkerung",
      "employment_system"),
-    ("krankheit", "diseases", "Krankheit", "Krankheiten", "bevoelkerung", "disease"),
-    ("institution", "institution", "Institution", "Institutionen", "forschung", "institution"),
-    ("situation", "situations", "Situation", "Situationen", "situationen", "situation"),
-    ("katastrophe", "disasters", "Katastrophe", "Katastrophen", "situationen", "disaster"),
-    ("kriegsgrund", "casus_belli", "Kriegsgrund", "Kriegsgründe", "militaer", "casus_belli"),
-    ("friedensvertrag", "peace_treaties", "Friedensbedingung", "Friedensbedingungen", "militaer", "peace_treaty"),
-    ("einheitenfaehigkeit", "unit_abilities", "Einheitenfähigkeit", "Einheitenfähigkeiten", "militaer", "unit_ability"),
-    ("rekrutierung", "recruitment_method", "Rekrutierungsart", "Rekrutierungsarten", "militaer", "recruitment_method"),
-    ("ritterorden", "chivalric_orders", "Ritterorden", "Ritterorden", "militaer", "chivalric_order"),
-    ("zusammenschluss", "international_organizations", "Zusammenschluss", "Zusammenschlüsse", "diplomatie",
+    ("krankheit", "diseases", ue("Krankheit"), ue("Krankheiten"), "bevoelkerung", "disease"),
+    ("institution", "institution", ue("Institution"), ue("Institutionen"), "forschung", "institution"),
+    ("situation", "situations", ue("Situation"), ue("Situationen"), "situationen", "situation"),
+    ("katastrophe", "disasters", ue("Katastrophe"), ue("Katastrophen"), "situationen", "disaster"),
+    ("kriegsgrund", "casus_belli", ue("Kriegsgrund"), ue("Kriegsgründe"), "militaer", "casus_belli"),
+    ("friedensvertrag", "peace_treaties", ue("Friedensbedingung"), ue("Friedensbedingungen"), "militaer", "peace_treaty"),
+    ("einheitenfaehigkeit", "unit_abilities", ue("Einheitenfähigkeit"), ue("Einheitenfähigkeiten"), "militaer", "unit_ability"),
+    ("rekrutierung", "recruitment_method", ue("Rekrutierungsart"), ue("Rekrutierungsarten"), "militaer", "recruitment_method"),
+    ("ritterorden", "chivalric_orders", ue("Ritterorden"), ue("Ritterorden"), "militaer", "chivalric_order"),
+    ("zusammenschluss", "international_organizations", ue("Zusammenschluss"), ue("Zusammenschlüsse"), "diplomatie",
      "international_organization"),
-    ("sonderstatus", "international_organization_special_statuses", "Sonderstatus", "Sonderstatus", "diplomatie",
+    ("sonderstatus", "international_organization_special_statuses", ue("Sonderstatus"), ue("Sonderstatus"), "diplomatie",
      "special_status"),
-    ("resolution", "resolutions", "Resolution", "Resolutionen", "diplomatie", "resolution"),
-    ("untertan", "subject_types", "Untertanentyp", "Untertanentypen", "diplomatie", "subject_type"),
-    ("landesaktion", "country_interactions", "Landesinteraktion", "Landesinteraktionen", "diplomatie", "country_interaction"),
-    ("landesrang", "country_ranks", "Landesrang", "Landesränge", "diplomatie", "country_rank"),
-    ("hegemonie", "hegemons", "Hegemonie", "Hegemonien", "diplomatie", "hegemony"),
-    ("charakteraktion", "character_interactions", "Charakterinteraktion", "Charakterinteraktionen", "charaktere",
+    ("resolution", "resolutions", ue("Resolution"), ue("Resolutionen"), "diplomatie", "resolution"),
+    ("untertan", "subject_types", ue("Untertanentyp"), ue("Untertanentypen"), "diplomatie", "subject_type"),
+    ("landesaktion", "country_interactions", ue("Landesinteraktion"), ue("Landesinteraktionen"), "diplomatie", "country_interaction"),
+    ("landesrang", "country_ranks", ue("Landesrang"), ue("Landesränge"), "diplomatie", "country_rank"),
+    ("hegemonie", "hegemons", ue("Hegemonie"), ue("Hegemonien"), "diplomatie", "hegemony"),
+    ("charakteraktion", "character_interactions", ue("Charakterinteraktion"), ue("Charakterinteraktionen"), "charaktere",
      "character_interaction"),
-    ("erziehung", "child_educations", "Erziehung", "Erziehungen", "charaktere", "child_education"),
-    ("ortsrang", "location_ranks", "Ortsrang", "Ortsränge", "karte", "location_rank"),
-    ("stadtrecht", "town_rights", "Stadtrecht", "Stadtrechte", "karte", "town_rights"),
-    ("strasse", "road_types", "Straßenart", "Straßenarten", "karte", "road"),
-    ("gelaende", "topography", "Gelände", "Gelände", "karte", "topography"),
-    ("vegetation", "vegetation", "Vegetation", "Vegetationen", "karte", "vegetation"),
-    ("klima", "climates", "Klima", "Klimata", "karte", "climate"),
-    ("religionsaspekt", "religious_aspects", "Religionsaspekt", "Religionsaspekte", "religion", "religious_aspect"),
-    ("religionsfokus", "religious_focuses", "Religionsfokus", "Religionsfokusse", "religion", "religious_focus"),
-    ("religionsschule", "religious_schools", "Religionsschule", "Religionsschulen", "religion", "religious_school"),
-    ("sakralstaette", "holy_site_types", "Art der Sakralstätte", "Arten der Sakralstätten", "religion", "holy_site_type"),
-    ("expedition", "expedition_types", "Expedition", "Expeditionen", "seefahrt", "expedition"),
-    ("kolonialziel", "colonial_charter_goals", "Ziel des Kolonialbriefs", "Ziele der Kolonialbriefe", "seefahrt",
+    ("erziehung", "child_educations", ue("Erziehung"), ue("Erziehungen"), "charaktere", "child_education"),
+    ("ortsrang", "location_ranks", ue("Ortsrang"), ue("Ortsränge"), "karte", "location_rank"),
+    ("stadtrecht", "town_rights", ue("Stadtrecht"), ue("Stadtrechte"), "karte", "town_rights"),
+    ("strasse", "road_types", ue("Straßenart"), ue("Straßenarten"), "karte", "road"),
+    ("gelaende", "topography", ue("Gelände"), ue("Gelände"), "karte", "topography"),
+    ("vegetation", "vegetation", ue("Vegetation"), ue("Vegetationen"), "karte", "vegetation"),
+    ("klima", "climates", ue("Klima"), ue("Klimata"), "karte", "climate"),
+    ("religionsaspekt", "religious_aspects", ue("Religionsaspekt"), ue("Religionsaspekte"), "religion", "religious_aspect"),
+    ("religionsfokus", "religious_focuses", ue("Religionsfokus"), ue("Religionsfokusse"), "religion", "religious_focus"),
+    ("religionsschule", "religious_schools", ue("Religionsschule"), ue("Religionsschulen"), "religion", "religious_school"),
+    ("sakralstaette", "holy_site_types", ue("Art der Sakralstätte"), ue("Arten der Sakralstätten"), "religion", "holy_site_type"),
+    ("expedition", "expedition_types", ue("Expedition"), ue("Expeditionen"), "seefahrt", "expedition"),
+    ("kolonialziel", "colonial_charter_goals", ue("Ziel des Kolonialbriefs"), ue("Ziele der Kolonialbriefe"), "seefahrt",
      "colonial_charter_goal"),
 ]
 ORDNER = {t[0]: t[1] for t in TYPEN}
@@ -204,8 +204,8 @@ def im_wiki(ordner):
     nur dorthin, sonst endet der Link in „Kein Eintrag“ (Prüfer 30.10.: Gebäude, Einheiten, Gründungen, Kulturgruppen)."""
     return ordner == "game_concepts" or ordner in ORDNER.values()
 # Bedeutung des Feldes age je Ordner (readme.txt der Spieldatei, wo vorhanden)
-AGE_FELD = {"government_reforms": "Feld age der Spieldatei government_reforms (readme: ab diesem Zeitalter nutzbar)",
-            "institution": "Feld age der Spieldatei institution (Zeitalter der Institution)"}
+AGE_FELD = {"government_reforms": ue("Feld age der Spieldatei government_reforms (readme: ab diesem Zeitalter nutzbar)"),
+            "institution": ue("Feld age der Spieldatei institution (Zeitalter der Institution)")}
 
 
 def _id(typ, k):
@@ -238,13 +238,13 @@ UNLOCK = {
     "unlock_country_interaction": "landesaktion", "unlock_interaction": "charakteraktion", "unlock_diplomacy": None,
 }
 # Zusatz zu einem Beleg über einen Modifikator: Zuordnung Modifikator -> Begriff aus der Erklärung (e) oder dem Schlüssel (s)
-MOD_ZU = {"e": "", "s": " (Begriff aus dem Schlüssel des Modifikators)", "": ""}
+MOD_ZU = {"e": "", "s": ue(" (Begriff aus dem Schlüssel des Modifikators)"), "": ""}
 # Modifikator-Blöcke einer Definition (Wirkung); Beschriftung auf der Seite = Feld des Spiels, dazu deutsch nur, wo eindeutig
 MOD_BLOCK = re.compile(r"(^|_)modifier$")
-BLOCK_NAME = {"country_modifier": "Land", "location_modifier": "Ort", "province_modifier": "Provinz", "modifier": "",
-              "rank_modifier": "", "unit_modifier": "Einheiten", "character_modifier": "Charakter",
-              "subject_modifier": "Untertan", "overlord_modifier": "Oberherr", "capital_country_modifier": "Land (Hauptstadt)",
-              "unique": "Bedeutung offen (im Spiel nicht beschriftet):"}
+BLOCK_NAME = {"country_modifier": ue("Land"), "location_modifier": ue("Ort"), "province_modifier": ue("Provinz"), "modifier": "",
+              "rank_modifier": "", "unit_modifier": ue("Einheiten"), "character_modifier": ue("Charakter"),
+              "subject_modifier": ue("Untertan"), "overlord_modifier": ue("Oberherr"), "capital_country_modifier": ue("Land (Hauptstadt)"),
+              "unique": ue("Bedeutung offen (im Spiel nicht beschriftet):")}
 NICHT_MOD = re.compile(r"^(potential|allow|visible|enabled|can_|trigger|limit|on_|ai_|calc|select_trigger|gain|lose|"
                        r"create_|invite_|auto_|.*_trigger$|.*_effect$|effect$)")
 # Geltungsbereich in den Modifikator-Erklärungen: kein „verändert“-Begriff (Dies passt … an einem [location|e] an)
@@ -257,10 +257,10 @@ AGE_TEXT = {"mercenaries": "AGE_MERCENARIES_AMOUNT", "mercenary_starting_experie
             "burgher_max_trade_range": "AGE_BURGHER_MAX_TRADE_RANGE",
             "months_for_exploration_spread": "AGE_EXPLORATION_SPREAD"}
 # ohne Spieltext: nur Schlüssel und Wert; Hinweise aus Kommentaren der Spieldatei age/00_default.txt
-AGE_HINWEIS = {"max_ai_privilege_per_estate": "Kommentar der Spieldatei: Optimierung der KI (Privilegien je Stand)",
-               "min_ai_privilege_per_estate": "Kommentar der Spieldatei: Optimierung der KI (Privilegien je Stand)",
-               "efficiency": "Bedeutung im Spiel nicht beschriftet (offen)",
-               "unique": "Block „unique“ – im Spiel nicht beschriftet, Bedeutung offen"}
+AGE_HINWEIS = {"max_ai_privilege_per_estate": ue("Kommentar der Spieldatei: Optimierung der KI (Privilegien je Stand)"),
+               "min_ai_privilege_per_estate": ue("Kommentar der Spieldatei: Optimierung der KI (Privilegien je Stand)"),
+               "efficiency": ue("Bedeutung im Spiel nicht beschriftet (offen)"),
+               "unique": ue("Block „unique“ – im Spiel nicht beschriftet, Bedeutung offen")}
 
 # Show…('x') -> Typ des Wiki-Eintrags (Verweis); …WithNoTooltip verlinkt auch im Spiel nicht
 FUNC_TYP = {"ShowLawName": "gesetz", "ShowSituationName": "situation", "ShowDisasterName": "katastrophe",
@@ -483,13 +483,13 @@ class Texte:
             if key in self.loc:
                 return self._text(self.loc[key], depth + 1)
             self.offen["$" + key + "$"] += 1
-            return _mk(OFFEN, "Wert im Spiel")
+            return _mk(OFFEN, ue("Wert im Spiel"))
 
         def klammer(m):
             r = self._klammer(m.group(1), depth)
             if r is None:
                 self.offen[re.sub(r"'[^']*'", "'…'", m.group(1))[:60]] += 1
-                return _mk(OFFEN, "Wert im Spiel")
+                return _mk(OFFEN, ue("Wert im Spiel"))
             return r
 
         t = DOLLAR.sub(dollar, t)
@@ -507,15 +507,15 @@ def wert(mk, v, mt, const):
     roh = v
     if isinstance(v, str):
         if v in ("yes", "no"):
-            return ("ja" if v == "yes" else "nein"), None
+            return (ue("ja") if v == "yes" else ue("nein")), None
         if v in const:
             v = const[v]
         else:
-            return f"Skriptwert {roh} (nicht aufgelöst)", None
+            return ue(t"Skriptwert {roh} (nicht aufgelöst)"), None
     if not isinstance(v, (int, float)) or isinstance(v, bool):
         return str(roh), None
     if t.get("boolean") == "yes":
-        return ("ja" if v else "nein"), v
+        return (ue("ja") if v else ue("nein")), v
     d = int(t["decimals"]) if str(t.get("decimals", "")).isdigit() else None
     if t.get("percent") == "yes":
         return _sign(v * 100, _stellen(v * 100, d if d is not None else 2)) + " %", v
@@ -583,23 +583,23 @@ def _art_begriff(key, d, fam_tex):
     """Regeln 1-3 der Einordnung (siehe oben) -> (art, grund) oder None."""
     fam, tex = fam_tex
     if fam in FAMILIE:
-        return FAMILIE[fam], f"Familie „{fam}“ des Spiels"
+        return FAMILIE[fam], ue(t"Familie „{fam}“ des Spiels")
     tok = key.split("_")
     for i in range(len(tok)):
         for n in (3, 2, 1):                        # mehrteilige Stichwörter (court_language) vor einzelnen
             w = "_".join(tok[i:i + n])
             if len(tok[i:i + n]) == n and w in STICHWORT:
-                return STICHWORT[w], f"Stichwort „{w}“ im Schlüssel"
+                return STICHWORT[w], ue(t"Stichwort „{w}“ im Schlüssel")
     tex = str(tex or "").replace("gfx/interface/icons/", "").strip("/")
     best = max((p for p in TEXTUR if tex == p or tex.startswith(p + "/")), key=len, default=None)
     if best:
-        return TEXTUR[best], f"Symbol-Ordner „{best}“"
+        return TEXTUR[best], ue(t"Symbol-Ordner „{best}“")
     return None
 
 
 def _ratgeber(begriffe_name, alias):
     """MECHANIK.md in Abschnitte (## …) und Stichpunkte (- **X** …) zerlegen -> (abschnitte, begriff -> [ids])."""
-    if not os.path.exists(MECHANIK):
+    if not sprache.DEUTSCH or not os.path.exists(MECHANIK):       # die Notizen gibt es nur auf Deutsch; die englische Seite sagt das
         return {}, {}
     zeilen = open(MECHANIK, encoding="utf-8").read().splitlines()
     abschnitte, zu = {}, collections.defaultdict(list)
@@ -715,9 +715,9 @@ def build(voll, loc, modtypes, const=None, version=""):
                 lab = loc[lk].split(": $VAL")[0]
                 fm = (re.search(r"\$VAL\|([^$]*)\$", loc[lk]) or [None, ""])[1]
                 z_ = T._zahl(val, fm) if isinstance(val, (int, float)) else str(val)
-                felder.append([T(lab), z_ + (" Monate" if f == "months_for_exploration_spread" else ""), f])
+                felder.append([T(lab), ue(t"{z_} Monate") if f == "months_for_exploration_spread" else z_, f])
             else:
-                anzeige = ("ja" if val == "yes" else "nein") if val in ("yes", "no") else \
+                anzeige = (ue("ja") if val == "yes" else ue("nein")) if val in ("yes", "no") else \
                     _num(val, 3) if isinstance(val, (int, float)) else str(val)
                 bg = _token_begriff(f, alias)
                 felder.append([None, anzeige, f, bg[:2], AGE_HINWEIS.get(f)])
@@ -731,7 +731,7 @@ def build(voll, loc, modtypes, const=None, version=""):
                                _token_begriff(f, alias)[:2], AGE_HINWEIS.get(f)])
         desc = loc.get(f"{k}_desc")
         e = {"t": "zeitalter", "n": z["n"], "jahr": z["jahr"], "x": T(desc) or "", "felder": felder, "w": w,
-             "za": [[k, "zeitalter", "Zeitalter selbst"]]}
+             "za": [[k, "zeitalter", ue("Zeitalter selbst")]]}
         E[_id("zeitalter", k)] = e
         vorher[k] = d
 
@@ -757,7 +757,7 @@ def build(voll, loc, modtypes, const=None, version=""):
                 if w:
                     e["w"] = w
             if isinstance(d.get("age"), str) and d["age"] in za_name:
-                e["za"] = [[d["age"], "feld", AGE_FELD.get(ordner, f"Feld age in der Spieldatei {ordner}")]]
+                e["za"] = [[d["age"], "feld", AGE_FELD.get(ordner, ue(t"Feld age in der Spieldatei {ordner}"))]]
             for fld in ("potential", "allow"):
                 adv = d.get(fld, {}).get("has_advance") if isinstance(d.get(fld), dict) else None
                 if isinstance(adv, str):
@@ -772,19 +772,19 @@ def build(voll, loc, modtypes, const=None, version=""):
         if age not in za_name:
             continue
         an = av.get("name") or ak
-        bed = " (nur unter Bedingungen des Fortschritts)" if d.get("potential") else ""
+        bed = ue(" (nur unter Bedingungen des Fortschritts)") if d.get("potential") else ""
         for f, typ in UNLOCK.items():
             for x in _liste(d.get(f)):
                 x = str(x)
                 if typ == "politik":
                     ziel = T.politik.get(x)
-                    beleg = f"Fortschritt „{an}“ schaltet die Politik „{T.flach(loc.get(x)) or x}“ frei{bed}"
+                    beleg = ue(t"Fortschritt „{an}“ schaltet die Politik „{T.flach(loc.get(x)) or x}“ frei{bed}")
                 elif typ:
                     ziel = _id(typ, x)
-                    beleg = f"Fortschritt „{an}“ schaltet frei ({f}){bed}"
+                    beleg = ue(t"Fortschritt „{an}“ schaltet frei ({f}){bed}")
                 else:
                     ziel = alias.get(x)
-                    beleg = f"Fortschritt „{an}“ schaltet frei ({f}){bed}"
+                    beleg = ue(t"Fortschritt „{an}“ schaltet frei ({f}){bed}")
                 if ziel in E:
                     E[ziel].setdefault("za", []).append([age, "frei", beleg, ak])
         for m, x in d.items():
@@ -797,12 +797,12 @@ def build(voll, loc, modtypes, const=None, version=""):
                 if not ziel and imk:
                     ziel, zu = imk[0], MOD_ZU["s"]
                 if ziel in E:
-                    E[ziel].setdefault("za", []).append([age, "frei", f"Fortschritt „{an}“: {mods[m][0]}{bed}{zu}", ak])
+                    E[ziel].setdefault("za", []).append([age, "frei", ue(t"Fortschritt „{an}“: {mods[m][0]}{bed}{zu}"), ak])
     for e in E.values():
         for a, fld in e.pop("_adv", []):
             if a in adv and (adv[a]["def"] or {}).get("age") in za_name:
                 e.setdefault("za", []).append([adv[a]["def"]["age"], "voraussetzung",
-                                               f"setzt den Fortschritt „{adv[a].get('name') or a}“ voraus ({fld})", a])
+                                               ue(t"setzt den Fortschritt „{adv[a].get('name') or a}“ voraus ({fld})"), a])
 
     # Zeitalter ändern Begriffe: Modifikatoren (über ihre Erklärung) und Felder mit Begriff; nur neu oder geändert gegenüber
     # dem vorigen Zeitalter
@@ -813,19 +813,19 @@ def build(voll, loc, modtypes, const=None, version=""):
         for blk in ("modifier", "unique", "goods_demand"):
             for m, x in (d.get(blk) or {}).items():
                 if m in mods and mods[m][2]:
-                    jetzt[(blk, m)] = (x, mods[m][2][0], f"„{mods[m][0]}“{MOD_ZU[mods[m][3]]}")
+                    jetzt[(blk, m)] = (x, mods[m][2][0], ue(t"„{mods[m][0]}“") + MOD_ZU[mods[m][3]])
         for f, x in d.items():
             if f == "year" or isinstance(x, dict):
                 continue
             lk = AGE_TEXT.get(f)
             bg = [b for b in _links(T(loc.get(lk))) if b not in SCOPE] if lk and loc.get(lk) else _token_begriff(f, alias)
             if bg:
-                lab = (f"„{T.flach(loc[lk].split(': $VAL')[0])}“" if lk and loc.get(lk)
-                       else f"das Feld {f} (Begriff aus dem Feldnamen)")
+                lab = (ue(t"„{T.flach(loc[lk].split(': $VAL')[0])}“") if lk and loc.get(lk)
+                       else ue(t"das Feld {f} (Begriff aus dem Feldnamen)"))
                 jetzt[("feld", f)] = (x, bg[0], lab)
         for key, (x, ziel, lab) in jetzt.items():
             if alt.get(key, (None,))[0] != x and ziel in E:
-                E[ziel].setdefault("za", []).append([k, "zeitalter", f"Zeitalter {z['n']} ändert {lab}"])
+                E[ziel].setdefault("za", []).append([k, "zeitalter", ue(t"Zeitalter {z['n']} ändert {lab}")])
         alt = jetzt
 
     # automatische Modifikatoren: skaliert mit einem Begriff -> Wirkung dieses Begriffs
@@ -841,11 +841,11 @@ def build(voll, loc, modtypes, const=None, version=""):
             for op, z in (("subtract", "−"), ("multiply", "×"), ("divide", "÷"), ("add", "+")):
                 for y in _liste(sw.get(op)):
                     faktor.append(f"{z} {_num(y, 4) if isinstance(y, (int, float)) else y}")
-            for op, z in (("min", "mindestens"), ("max", "höchstens")):
+            for op, z in (("min", ue("mindestens")), ("max", ue("höchstens"))):
                 if op in sw:
                     faktor.append(f"{z} {_num(sw[op], 4) if isinstance(sw[op], (int, float)) else sw[op]}")
             if "abs" in sw:
-                faktor.append("Betrag")
+                faktor.append(ue("Betrag"))
         mm = [[m, wert(m, x, modtypes, const)[0]] for m, x in d.items() if m in modtypes and not isinstance(x, (dict, list))]
         if mm:
             E[ziel].setdefault("aw", []).append([k, " ".join(faktor), mm, bool(d.get("potential_trigger"))])
@@ -854,10 +854,10 @@ def build(voll, loc, modtypes, const=None, version=""):
     for typ, ordner, ein, mehr, art, begriff in TYPEN:
         for i, e in E.items():
             if e["t"] == typ:
-                e["art"], e["ag"] = art, f"Typ {mehr}"
+                e["art"], e["ag"] = art, ue(t"Typ {mehr}")
     for i, e in E.items():
         if e["t"] == "zeitalter":
-            e["art"], e["ag"] = "forschung", "Typ Zeitalter"
+            e["art"], e["ag"] = "forschung", ue("Typ Zeitalter")
         e["l"] = _links(e.get("x"))
         for p in e.get("pol", []):
             e["l"] = list(dict.fromkeys(e["l"] + _links(p["x"])))
@@ -879,14 +879,14 @@ def build(voll, loc, modtypes, const=None, version=""):
             if stimmen:
                 art, n = stimmen.most_common(1)[0]
                 if n >= 2 and n * 2 >= sum(stimmen.values()):
-                    neu[k] = (art, f"Mehrheit der verlinkten Begriffe ({n} von {sum(stimmen.values())})")
+                    neu[k] = (art, ue(t"Mehrheit der verlinkten Begriffe ({n} von {sum(stimmen.values())})"))
         if not neu:
             break
         for k, (art, grund) in neu.items():
             E[k]["art"], E[k]["ag"] = art, grund
     for e in E.values():
         if "art" not in e:
-            e["art"], e["ag"] = "sonstiges", "keine Regel greift"
+            e["art"], e["ag"] = "sonstiges", ue("keine Regel greift")
         if not e["l"]:
             del e["l"]
         if "za" in e:                          # doppelte Belege weg, Reihenfolge der Zeitalter
@@ -905,13 +905,13 @@ def build(voll, loc, modtypes, const=None, version=""):
             E[k]["rg"] = ids
 
     # Typen mit Namen, Quelle und Spielbegriff dazu; Modifikatoren alle (Wirkungen und „Wird verändert durch“ auf der Seite)
-    typen = {"begriff": {"n": "Spielbegriff", "m": "Spielbegriffe", "o": "game_concepts",
-                         "q": "Europedia des Spiels (main_menu/common/game_concepts, game_concepts_l_german.yml)"},
-             "zeitalter": {"n": "Zeitalter", "m": "Zeitalter", "o": "age", "b": "age" if "age" in gc else None,
-                           "q": "Spieldatei in_game/common/age, Texte aus der Lokalisierung"}}
+    typen = {"begriff": {"n": ue("Spielbegriff"), "m": ue("Spielbegriffe"), "o": "game_concepts",
+                         "q": ue(t"Europedia des Spiels (main_menu/common/game_concepts, game_concepts_l_{sprache.ORDNER}.yml)")},
+             "zeitalter": {"n": ue("Zeitalter"), "m": ue("Zeitalter"), "o": "age", "b": "age" if "age" in gc else None,
+                           "q": ue("Spieldatei in_game/common/age, Texte aus der Lokalisierung")}}
     for typ, ordner, ein, mehr, art, begriff in TYPEN:
         typen[typ] = {"n": ein, "m": mehr, "o": ordner, "b": begriff if begriff in gc else None,
-                      "q": f"Spieldatei in_game/common/{ordner}, Texte aus der Lokalisierung"}
+                      "q": ue(t"Spieldatei in_game/common/{ordner}, Texte aus der Lokalisierung")}
     return {"format": FORMAT, "version": version, "arten": ARTEN, "typen": typen, "zeitalter": zeitalter, "e": E,
             "mods": mods, "politik": T.politik, "bloecke": BLOCK_NAME, "ratgeber": abschnitte, "offen": dict(T.offen.most_common(40))}
 
@@ -933,10 +933,10 @@ def laden(voll, loc, modtypes, version="", log=print, gz=False):
             if os.path.exists(p) and os.path.getmtime(p) >= quellen:
                 data = open(p, "rb").read()
             else:
-                log("Mechanik-Wiki wird gebaut …")
+                log(ue("Mechanik-Wiki wird gebaut …"))
                 w = build(voll, loc, modtypes, version=version)
                 data = json.dumps(w, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
                 pfade.atomar_schreiben(p, data)
-                log(f"Mechanik-Wiki: {len(w['e'])} Einträge, {len(data) / 1e6:.1f} MB")
+                log(ue(t"Mechanik-Wiki: {len(w['e'])} Einträge, {len(data) / 1e6:.1f} MB"))
             c = _CACHE[p] = (os.path.getmtime(p) if os.path.exists(p) else quellen, data, gzip.compress(data, 6))
     return c[2] if gz else c[1]

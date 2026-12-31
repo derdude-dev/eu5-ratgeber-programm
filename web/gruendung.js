@@ -9,7 +9,7 @@ if (typeof EMPF_KACHEL !== "undefined") EMPF_KACHEL.gruendung = "Ländergründun
 
 const GR_STATUS = s => s === true ? `<span class="pos" title="erfüllt">✓</span>` : s === false ? `<span class="neg" title="nicht erfüllt">✗</span>`
   : `<span class="hint" title="unbekannt – vom Ratgeber nicht auswertbar">?</span>`;
-const GR_AMPEL = { gruen: ["pos", "aussichtsreich"], gelb: ["", "knapp"], rot: ["neg", "nicht ratsam"], grau: ["hint", "unbekannt"] };
+const GR_AMPEL = AMPEL;
 const grAmpel = s => { const [c, t] = GR_AMPEL[s] || ["hint", "keine Mod-Werte"];
   return `<span class="${c}" style="${s === "gelb" ? "color:var(--c7);" : ""}font-size:16px" title="${t}">●</span>`; };
 // Verweis ins Wiki bzw. in den Techbaum (Hash-Pfad vom Server, z. B. "wiki/estate_power", "techbaum/teutonic_legacy")
@@ -35,7 +35,7 @@ function gruendungKachel(d) {
   const wahl = O.find(o => o.key === grWahl()) || O.find(o => o.key === G.standard) || O[0];
   const regel = S.regel_name ? esc(S.regel_name) : `<span class="hint">unbekannt</span>`;
   const anteilTxt = o => `${fmt(o.gebiet.unsere, 0)} / ${fmt(o.gebiet.noetig, 0)}`;
-  const bedTxt = o => o.bedingungen_alle ? `${o.bedingungen_erfuellt}/${o.bedingungen_alle}${o.bedingungen_offen ? ` (${o.bedingungen_offen} ?)` : ""}` : "keine";
+  const bedTxt = o => o.bedingungen_alle ? `${o.bedingungen_erfuellt}/${o.bedingungen_alle}${o.bedingungen_offen ? ` (${o.bedingungen_offen} ?)` : ""}` : ue("keine");
   const head = hd({
     big: [{ l: "Gründungen", v: String(O.length), title: O.map(o => o.name).join(", ") || "keine infrage" },
           wahl && { l: "Gewählt", v: esc(wahl.name), cls: wahl.gruendbar ? "pos" : "", title: `Grad ${wahl.grad || "?"}` },
@@ -91,7 +91,7 @@ function grUeberblick(G, o) {
       + (g.fehlt ? ` – <b>${fmt(g.fehlt, 0)} fehlen</b>` : ` – <span class="pos">erfüllt</span>`)],
     g.hauptstadt_noetig && ["Hauptstadt", `muss im geforderten Gebiet liegen: ${GR_STATUS(g.hauptstadt_ok)}`],
     ["Bedingungen", `${o.bedingungen_erfuellt} von ${o.bedingungen_alle} erfüllt${o.bedingungen_offen ? `, ${o.bedingungen_offen} offen (?)` : ""}`],
-    ["Sichtbar im Spiel", o.sichtbar ? `ja (eigener Ort im geforderten Gebiet${o.potential_ok === null ? "; potential nicht sicher auswertbar" : ""})` : "nein"],
+    ["Sichtbar im Spiel", o.sichtbar ? `ja (eigener Ort im geforderten Gebiet${o.potential_ok === null ? "; potential nicht sicher auswertbar" : ""})` : ue("nein")],
     // ab Daten-Mod 0.25: Urteil des Spiels (is_formable_visible, location_progress_for_formable = Anteil an den nötigen Orten)
     ["Laut Spiel", !o.spiel ? `<span class="hint">noch keine Werte – kommen mit Daten-Mod 0.25</span>`
       : !o.spiel.sichtbar ? `<span class="neg">nicht sichtbar</span> <span class="hint">(is_formable_visible)</span>`
@@ -124,7 +124,7 @@ function grEmpfehlungen(G, o) {
 function grGebiet(G, o) {
   const g = o.gebiet;
   const t = table([
-    { t: "Art", l: true, f: u => u.wiki ? `<a class="grlink" href="#${esc(u.wiki)}">${esc(u.art)}</a>` : esc(u.art) },
+    { t: "Art", l: true, f: u => u.wiki ? `<a class="grlink" href="#${esc(u.wiki)}">${esc(wert(u.art))}</a>` : esc(wert(u.art)) },
     { t: "Name", l: true, f: u => esc(u.name) },
     { t: "eigene Orte", f: u => fmt(u.unsere, 0), cls: u => u.unsere === u.alle && u.alle ? "pos" : "" },
     { t: "alle Orte", f: u => fmt(u.alle, 0) }], g.einheiten || [], { scroll: false });
@@ -148,7 +148,7 @@ function grBesitzer(G, o) {
   if (!o.besitzer?.length) return `<p class="hint">Alle geforderten Orte sind unsere oder ohne Besitzer.</p>`;
   const bez = b => [b.untertan && "unser Klientelland", b.verbuendet && "verbündet", b.oberherr && "unser Oberherr",
     ...(b.beziehungen || []).map(x => (typeof BEZIEHUNG !== "undefined" && BEZIEHUNG[x]) || x)].filter(Boolean).join(", ") || "–";
-  const ja = v => v === 1 ? "ja" : v === 0 ? "nein" : "–";
+  const ja = v => v === 1 ? ue("ja") : v === 0 ? ue("nein") : "–";
   return table([
     { t: "", f: b => grAmpel(b.ampel) },
     { t: "Land", l: true, f: b => `<b>${esc(b.name)}</b> <span class="hint">${esc(b.tag)}</span><div class="hint">${esc(bez(b))}</div>` },
@@ -157,7 +157,7 @@ function grBesitzer(G, o) {
     { t: "Bündnis wir : sie", f: b => b.unendlich ? "∞ : 1" : typeof b.verhaeltnis === "number" ? `${fmt(b.verhaeltnis, 2)} : 1` : "–" },
     { t: "Bündnis ÷ Land", f: b => typeof b.buendnis_faktor === "number" ? fmt(b.buendnis_faktor, 1) : "–",
       title: "ihr Verteidigungsbündnis ÷ ihre eigene Stärke (Daten-Mod)" },
-    { t: "Kriegsgrund", f: b => b.kriegsgrund ? '<span class="pos">ja</span>' : b.mod ? "nein" : "–" },
+    { t: "Kriegsgrund", f: b => b.kriegsgrund ? '<span class="pos">ja</span>' : b.mod ? ue("nein") : "–" },
     { t: "Waffenstillstand", f: b => ja(b.waffenstillstand) },
     { t: "Militär-Rang", f: b => fmt(b.mil_rang, 0) },
     { t: "Begründung", l: true, f: b => esc((b.gruende || []).join("; ") || (b.mod ? "" : "keine Mod-Werte – keine Beziehung zu uns"))
@@ -169,7 +169,7 @@ function grBesitzer(G, o) {
 function grWirkung(G, o) {
   const w = (o.wirkung || []).map(x => `<li>${x.ok === false ? `<span class="hint">` : ""}${esc(x.text)}${x.bedingung ? ` <span class="hint">(falls: ${esc(x.bedingung)}${x.ok === false
     ? " – trifft nicht zu" : x.ok === null ? " – unbekannt" : ""})</span>` : ""}${grLink(x.wiki)}${grLink(x.techbaum, "🔬")}${x.ok === false ? "</span>" : ""}</li>`).join("");
-  const wert = (v, m) => v === null || v === undefined ? "–" : m.ja_nein || typeof v === "string" ? ({ yes: "ja", no: "nein" }[v] || esc(v))
+  const wert = (v, m) => v === null || v === undefined ? "–" : m.ja_nein || typeof v === "string" ? ({ yes: ue("ja"), no: ue("nein") }[v] || esc(v))
     : m.prozent ? pct(v, 0) : fmt(v, v % 1 ? 2 : 0);
   const mods = o.rang_modifikatoren?.length ? `<h5>Neuer Rang ${esc(o.rang_neu_name || "")} gegenüber heute (${esc(G.stand?.rang_name || "")})</h5>`
     + table([{ t: "Wert", l: true, f: m => esc(m.name) }, { t: "heute", f: m => wert(m.alt, m) }, { t: "danach", f: m => wert(m.neu, m), cls: () => "pos" }],

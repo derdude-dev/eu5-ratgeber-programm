@@ -1026,7 +1026,7 @@ def series(db, pid, names=None, wis=None, voll=None):
         "empfehlungen": empfehlungen.build(db, snaps, lv, names, wis, _voll(voll, "estates"), _voll(voll, "script_values"),
                                            _voll(voll, "_modifikator_typen"), bauliste(last, names),
                                            kw := krankheiten_wissen(voll, names), kr, nb, hz, techbaum=tv, gruendung=gr, wp=wp,
-                                           ziel=zl, kriegsplan=kp, armee=am),
+                                           ziel=zl, kriegsplan=kp, armee=am, ort_keys=location_keys(db)),
         # Kachel Krankheiten: Grundwerte, Aktionen des Schwarzen Tods, Gebäude mit Seuchenwiderstand (Spieldateien)
         "krankheiten_wissen": kw,
         # 1.4: Preise in Politischem Einfluss (Regierungskachel)

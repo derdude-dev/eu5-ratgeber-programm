@@ -117,6 +117,19 @@ def _rec(id_, prio, bereich, titel, gruende, handlung, wirkung_art, wirkung, kac
             "handlung": handlung, "wirkung": {"art": wirkung_art, "text": wirkung}, "kachel": kachel, "marker": marker}
 
 
+def _wo(rec, orte=(), laender=(), maerkte=(), haupt=False):
+    """Wo die Empfehlung auf der Karte liegt (Ansicht Karte, 31.12.): Orts-IDs, Länderkürzel, Markt-IDs. haupt: der erste Ort ist gemeint, die
+    übrigen sind die nächsten der Liste. Ohne Angaben kein Feld „karte“, dann nennt die Karte sie nur als Zahl."""
+    def zahl(v):
+        return int(v) if str(v).isdigit() else None
+    k = {"orte": list(dict.fromkeys(o for o in map(zahl, orte) if o)), "laender": list(dict.fromkeys(t for t in laender if t)),
+         "maerkte": list(dict.fromkeys(m for m in map(zahl, maerkte) if m is not None))}
+    k = {f: v for f, v in k.items() if v}
+    if k:
+        rec["karte"] = {**k, "haupt": True} if haupt else k
+    return rec
+
+
 # ---------------------------------------------------------------- Schwerpunkt
 # Nutzer 05.11. („sind jetzt alle empfehlungen … mit dem gewählten schwerpunkt verknüpft?“ – nur 2 von 18 Regeln waren es). Der Server kennt
 # die Wahl nicht (Seite: localStorage rg_wp_fokus, Spiel: Variable rg_fokus). Darum je Schwerpunkt: Empfehlungen mit Feld „fokus“
@@ -210,7 +223,7 @@ def r_steuergrundlage(ctx):
             continue
         reich = (o["moegliche_steuer"] - a["moegliche_steuer"]) * a["kontrolle"]
         kontr = o["moegliche_steuer"] * (o["kontrolle"] - a["kontrolle"])
-        teile.append((o.get("name") or str(o["id"]), reich, kontr))
+        teile.append((o.get("name") or str(o["id"]), reich, kontr, o["id"]))
     sum_r, sum_k = sum(t[1] for t in teile), sum(t[2] for t in teile)
     top = sorted(teile, key=lambda t: t[1])[:3]
     g_jetzt = lv[-1].get("gebaeude_gewinn")
@@ -230,11 +243,11 @@ def r_steuergrundlage(ctx):
             t0, t1 = je_typ(y0), je_typ(y1)
             d = sorted(((k, t1.get(k, 0) - v) for k, v in t0.items()), key=lambda x: x[1])[:3]
             typ_txt = ", ".join(f"{nm(k)} {_sgn(v)}" for k, v in d if v < -0.05)
-    return [_rec(
+    return [_wo(_rec(
         "steuergrundlage", "hoch", "Wirtschaft",
         ue(t"Steuergrundlage sinkt: {_de(alt)} → {_de(jetzt)} seit {alt_dat} ({_sgn((jetzt - alt) / alt * 100, 0)} %)"),
         [ue(t"Je Ort zerlegt (Spielstand {s0['meta']['datum']} → {s1['meta']['datum']}): durch Reichtum {_sgn(sum_r)}, "
-         t"durch Kontrolle {_sgn(sum_k)}. Größte Rückgänge: ") + ", ".join(f"{n} {_sgn(r)}" for n, r, _ in top if r < 0) + ".",
+         t"durch Kontrolle {_sgn(sum_k)}. Größte Rückgänge: ") + ", ".join(f"{n} {_sgn(r)}" for n, r, _, _ in top if r < 0) + ".",
          ue("Reichtum eines Orts = Gewinn aus Rohstoffen, Gebäuden und Bürgerhandel (Spielbegriff „Reichtum“); "
          "Steuergrundlage ≈ Reichtum × Kontrolle."),
          _num(g_alt) and _num(g_jetzt) and ue(t"Gewinn der Gebäude im selben Zeitraum {_de(g_alt)} → {_de(g_jetzt)}")
@@ -242,7 +255,7 @@ def r_steuergrundlage(ctx):
         ue("Die Ursache liegt ") + (ue("beim Reichtum, nicht bei der Kontrolle") if sum_r < sum_k else ue("bei der Kontrolle"))
         + ue(": Gebäude ohne Gewinn und fallende Preise der eigenen Güter angehen (eigene Empfehlungen unten)."),
         "messen", ue("Keine geprüfte Formel für den Weg vom Gebäudegewinn zur Steuergrundlage – nach dem Umsetzen markieren."),
-        "orte", ue("Steuergrundlage: Ursache angegangen"))]
+        "orte", ue("Steuergrundlage: Ursache angegangen")), orte=[t[3] for t in top if t[1] < 0])]
 
 
 def _snap_preis(snaps, ym, gut):
@@ -282,9 +295,10 @@ def r_gebaeude_ohne_gewinn(ctx):
             else:
                 break
         best_ym, bester = max(((ym, gm[ym][bid].get("profit") or 0) for ym in monate if bid in gm[ym]), key=lambda x: x[1])
-        t = je_typ.setdefault(b["typ"], {"orte": [], "still": 0, "seit": seit, "ab_anfang": False, "bester": 0.0,
+        t = je_typ.setdefault(b["typ"], {"orte": [], "ids": [], "still": 0, "seit": seit, "ab_anfang": False, "bester": 0.0,
                                          "best_ym": best_ym, "best_einzel": -1.0, "moeglich": 0.0, "pms": set()})
         t["orte"].append(orte.get(b["ort_id"], str(b["ort_id"])))
+        t["ids"].append(b["ort_id"])
         t["still"] += (b.get("employed") or 0) <= 0
         t["seit"] = min(t["seit"], seit)
         t["ab_anfang"] |= seit == monate[0]
@@ -319,7 +333,7 @@ def r_gebaeude_ohne_gewinn(ctx):
             + ue("; sonst die Arbeiter in rentablere Gebäude lenken."),
             "messen", ue("Den Gewinn nach einem Wechsel zeigt das Spiel erst danach – nach dem Umsetzen markieren."),
             "produktion", ue(t"{nm(typ)}: Methode/Ausbau geändert"))
-        out.append(_fokus_wert(rec, {fk: _gebaeude_fokus(typ, _produziert(wis, typ, t["pms"]), F, C, nm)
+        out.append(_fokus_wert(_wo(rec, orte=t["ids"]), {fk: _gebaeude_fokus(typ, _produziert(wis, typ, t["pms"]), F, C, nm)
                                      for fk, (F, C) in _fokusse(ctx).items()}))
     if klein:
         out.append(_rec(
@@ -561,7 +575,7 @@ def _ausbau_rec(ctx, kand, rgo, fk=None, F=None, C=None):
         rec["fokus"], rec["fokus_name"] = fk, F["name"]
         if not (gut_geb or gut_roh):
             rec["fokus_treffer"] = False         # steht nicht vor den allgemeinen Empfehlungen
-    return rec
+    return _wo(rec, orte=[rec.get("ort_id"), *(x["ort_id"] for x in kand[:5]), *(x["k"] for x in rgo)], haupt=True)
 
 
 def _rgo_kosten(ctx, ort_id):
@@ -604,12 +618,12 @@ def r_krankheit(ctx):
     for oid, w in ctx["seuche_orte"].items():                # live (Mod 0.18)
         for f, v in w.items():
             if f.startswith("pres_") and _num(v) and v > 0:
-                befallen.setdefault(f[5:], []).append((orte.get(str(oid), str(oid)), v))
+                befallen.setdefault(f[5:], []).append((orte.get(str(oid), str(oid)), v, oid))
     if not ctx["seuche_orte"]:                               # sonst Spielstand
         for oid, ks in (kr.get("orte") or {}).items():
             for k, v in ks.items():
                 if (v.get("ausbreitung") or 0) > 0:
-                    befallen.setdefault(k, []).append((orte.get(oid, oid), v["ausbreitung"]))
+                    befallen.setdefault(k, []).append((orte.get(oid, oid), v["ausbreitung"], oid))
     # Aktionen und Pesthaus gibt es nur, solange die Situation Schwarzer Tod läuft (generic_actions/black_death.txt:
     # visible situation_is_active; building_types pest_house: country_potential is_situation_active + enable_pest_house)
     bd_aktiv = ctx["seuche_land"].get("bd_aktiv") == 1 or (kr.get("schwarzer_tod") or {}).get("status") == "active"
@@ -628,7 +642,7 @@ def r_krankheit(ctx):
         g = geb(pest)
         out.append(_rec(
             f"krank:{k}", "hoch", "Krankheiten", ue(t"{name} in {len(liste)} eigenen Orten"),
-            [ue("Ausbreitung: ") + ", ".join(f"{o} {_pz(v, 1)}" for o, v in sorted(liste, key=lambda x: -x[1])) + ".",
+            [ue("Ausbreitung: ") + ", ".join(f"{o} {_pz(v, 1)}" for o, v, _ in sorted(liste, key=lambda x: -x[1])) + ".",
              _num(tote) and ue(t"Tote im Land durch {name} bisher: {_de(math.floor(tote * 1000), 0)} (Daten-Mod)."),
              pest and akt and ue("Aktionen der Situation Schwarzer Tod (eine je Gruppe): ") + "; ".join(akt) + ".",
              g and ue("Gebäude mit Seuchenwiderstand: ") + "; ".join(g) + "."],
@@ -637,6 +651,7 @@ def r_krankheit(ctx):
              ue("Seuchenwiderstand erhöhen – Krankenhaus in großen Orten (Entwicklung ab 20).")),
             "messen", ue("Wie viele Tote eine Maßnahme verhindert, rechnet das Spiel nicht vor – nach dem Umsetzen markieren."),
             "krankheiten", ue(t"{name}: Maßnahme gegen Ausbreitung")))
+        _wo(out[-1], orte=[x[2] for x in sorted(liste, key=lambda x: -x[1])])
     if befallen:
         return out
     markt = (ctx["last"].get("markt") or {}).get("zentrum") or ue("Heimatmarkt")
@@ -654,6 +669,7 @@ def r_krankheit(ctx):
                 + (ue("; bei der Pest kommen die Aktionen des Schwarzen Tods in Frage („Das Land abschotten“ sperrt den Außenhandel).")
                    if a.get("krankheit") == "bubonic_plague" and bd_aktiv else "."),
                 "messen", ue("Nach dem Umsetzen markieren."), "krankheiten", ue(t"{name}: Vorsorge")))
+            _wo(out[-1], orte=[o["id"] for o in a.get("orte_markt") or []])
     return out
 
 
@@ -709,6 +725,7 @@ def r_krieg(ctx):
                     (ue("Kriegsziel zurückerobern") if verteidigen else ue("Kriegsziel erobern"))
                     + (ue(t": Armee zu {', '.join(o['name'] for o in ziel_orte)} und belagern.") if ziel_orte else "."),
                     "messen", ue("Kriegspunkte im Verlauf beobachten."), k, ue("Kriegsziel ") + (ue("zurückerobert") if verteidigen else ue("erobert"))))
+                _wo(out[-1], orte=[o["id"] for o in ziel_orte])
         else:
             hg = [o for o in ziel_orte if o.get("kontrolleur") and (T.get(o["kontrolleur"]) or {}).get("seite") == geg]
             if hg:
@@ -719,6 +736,7 @@ def r_krieg(ctx):
                      t"(Daten-Mod)."), punkte],
                     ue("Zielort zurückgewinnen, bevor er dem Gegner Kriegspunkte bringt."),
                     "messen", ue("Kontrolle des Orts beobachten."), k, ue("Zielort zurückgewonnen")))
+                _wo(out[-1], orte=[o["id"] for o in hg])
         # Gegner-Heere in eigenen Orten, je Ort zusammengefasst
         je_ort = {}
         for e in w.get("einheiten") or []:
@@ -737,6 +755,7 @@ def r_krieg(ctx):
                  heer_txt],
                 ue("Eigene Armeen sammeln und das Heer stellen, wenn wir dort überlegen sind; sonst die Festung halten lassen."),
                 "messen", ue("Belagerung und Kontrolle des Orts beobachten."), k, ue(t"Gegner in {es[0].get('ort')} gestellt")))
+            _wo(out[-1], orte=[oid])
         # Gegner mit dem größten Heer ohne Mannstärke (nur Länder, die noch im Krieg sind)
         g = max((t for t in w["teilnehmer"] if t["seite"] == geg and t.get("im_krieg_live") is not False
                  and _num((t.get("kraefte") or {}).get("army_size"))), key=lambda t: t["kraefte"]["army_size"], default=None)
@@ -771,6 +790,7 @@ def r_krieg(ctx):
                         [heer_txt, ohne, regs, g_leer, punkte],
                         ue("Die Überzahl nutzen: Gegner-Armeen stellen, Orte der Gegner belagern und Kriegspunkte für den Frieden sammeln."),
                         "messen", ue("Kriegspunkte im Verlauf beobachten."), k, ue("Offensive begonnen")))
+                    _wo(out[-1], laender=[g["tag"]] if g else [])
         if g_leer and not unterlegen and not ueberlegen:
             if mp_knapp or muede:
                 gelegenheiten.append(f"{name}: {g_leer}")
@@ -781,6 +801,7 @@ def r_krieg(ctx):
                     [g_leer, punkte],
                     ue(t"Jetzt Druck machen: Armeen von {g['name']} stellen und seine Orte belagern."),
                     "messen", ue("Kriegspunkte im Verlauf beobachten."), k, ue(t"Druck auf {g['name']}")))
+                _wo(out[-1], laender=[g["tag"]])
     # Landesregeln einmal (Kachel: erster Krieg)
     k0 = f"krieg_{kriege[0]['id']}"
     abwaegen = ([ue("Abwägen gegen die Gelegenheiten: ") + " ".join(gelegenheiten)] if gelegenheiten else [])
@@ -884,6 +905,7 @@ def r_kriegsgelegenheit(ctx):
                 + (ue(t" – kostet {spion} {nm('game_concept_spy_network')}.") if _num(spion) else "."),
                 "messen", ue("Fortschritt beim Schaffen im Diplomatiefenster beobachten."), "nachbarn",
                 ue(t"Kriegsgrund gegen {name} geschaffen")))
+        _wo(out[-1], laender=[x["tag"]])
     return out
 
 
@@ -1029,6 +1051,7 @@ def r_bestellung_ohne_route(ctx):
             "nicht zwingend ein). Bereinigen verhindert, dass eine Route gegen die Lage im eigenen Markt entsteht, wenn sich die Preise "
             "ändern – nach dem Umsetzen markieren."),
             "handel", ue(t"Handelsbestellung {markt} bereinigt")))
+        _wo(out[-1], maerkte=[b.get("markt")])
     return out
 
 
@@ -1443,7 +1466,7 @@ def r_armee(ctx):
                      ue(t"Im Fenster Fortschritte „{a['name']}“ erforschen, dann „{q['name']}“ bauen."), "messen",
                      ue("Mannstärke in der Kopfzeile und in der Kachel Armee planen beobachten."), "forschung",
                      ue(t"Fortschritt „{a['name']}“ erforscht"))
-        out.append(r)
+        out.append(_wo(r, orte=[r.get("ort_id")]))
     kr = h.get("krieg")
     if kr and kr.get("mischung"):
         out.append(_rec(
@@ -1453,6 +1476,7 @@ def r_armee(ctx):
              else ue("Fehlende Militärstärke für 1,5 : 1 gegen das Land allein (Kriegsplan)."), *grenzen],
             ue("Regulärtruppen ausheben oder im Krieg die Aufgebote ausheben; Verbündete gewinnen senkt den Bedarf."), "messen",
             ue("Stärke in der Kachel Nachbarn vergleichen."), "armee", ue(t"Heer für den Krieg gegen {kr['name']} verstärkt")))
+        _wo(out[-1], laender=[kr["tag"]])
     return out
 
 
@@ -1552,7 +1576,8 @@ REGELN = (r_krieg, r_kriegsgelegenheit, r_krankheit, r_steuergrundlage, r_gebaeu
 
 
 def build(db, snaps, lv, names=None, wis=None, voll_estates=None, script_values=None, modtypen=None, bau=None, kw=None,
-          kriege=None, nachbarn=None, handel=None, techbaum=None, gruendung=None, wp=None, ziel=None, kriegsplan=None, armee=None):
+          kriege=None, nachbarn=None, handel=None, techbaum=None, gruendung=None, wp=None, ziel=None, kriegsplan=None, armee=None,
+          ort_keys=None):
     """Alle Empfehlungen, sortiert nach Wichtigkeit. Fehler einer Regel stoppen die anderen nicht (Meldung in der Liste).
     ziel: Ziele aus dem Spiel ({"gruendung": an?}, history.ziele_lesen – Mod 0.31, Kästchen „Ländergründung als Ziel“)."""
     if not snaps:
@@ -1622,6 +1647,15 @@ def build(db, snaps, lv, names=None, wis=None, voll_estates=None, script_values=
             if art in ("kriegsgelegenheit", "kriegsgrund") and tag in besitzer:
                 r["ziel"] = "gruendung"
                 r["gruende"].append(ue(t"Besitzt {besitzer[tag]['orte']} der Orte für das Ziel {zo['name']}."))
+    # Ländergründung auf der Karte: die geforderten Orte, die uns fehlen – je Besitzer oder alle
+    ids = {k: i for i, k in enumerate(ort_keys or [], 1)}
+    for o in (gruendung or {}).get("optionen") or []:
+        orte = {b["tag"]: [ids.get(s) for s in b.get("schluessel") or []] for b in o.get("besitzer") or []}
+        for r in out:
+            if r["id"] in (f"gruendung_fast:{o['key']}", f"ziel:{o['key']}:gebiet"):
+                _wo(r, orte=[i for v in orte.values() for i in v])
+            elif r["id"].startswith(f"ziel:{o['key']}:") and r.get("tag") in orte:
+                _wo(r, orte=orte[r["tag"]])
     out.sort(key=lambda r: PRIO.get(r["prio"], 9))
     for fk in ctx["fokus"]:
         for i, r in enumerate(reihe(out, fk, ziel=bool(zo))):

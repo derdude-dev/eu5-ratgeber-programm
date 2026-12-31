@@ -39,7 +39,7 @@ function wireTree(root) {
 
 function fmtVal(v, typ) {
   if (typeof v !== "number") return esc(v);
-  if (typ && typ.boolean) return v ? "ja" : "nein";
+  if (typ && typ.boolean) return v ? ue("ja") : ue("nein");
   if (typ && (typ.percent || typ.already_percent)) return (v > 0 ? "+" : "") + nf(1).format(typ.already_percent ? v : v * 100) + " %";
   return fmt(v, Math.abs(v) < 1 && v !== 0 ? 3 : 2);
 }

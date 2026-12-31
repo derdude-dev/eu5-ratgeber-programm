@@ -9,8 +9,8 @@
 const TB = { d: null, pid: null, sig: null, laedt: null, el: null, sel: "", idx: {}, vokabel: null, fokusNeu: false,
              f: (() => { try { return JSON.parse(store.get("rg_tb_filter") || "{}"); } catch (e) { return {}; } })() };
 const TB_LISTE = 250;                     // so viele Suchtreffer zeigt die Liste
-const TB_ST = { e: "erforscht", j: "jetzt erforschbar", v: "Voraussetzungen fehlen", s: "späteres Zeitalter",
-                n: "nicht für uns", u: "unklar" };
+const TB_ST = { e: ue("erforscht"), j: "jetzt erforschbar", v: "Voraussetzungen fehlen", s: "späteres Zeitalter",
+                n: "nicht für uns", u: ue("unklar") };
 const TB_ST_LANG = { e: "laut Spielstand erforscht", j: "alle Voraussetzungen erforscht, Zeitalter erreicht, Bedingungen erfüllt",
                      v: "Vorgänger fehlen oder Bedingung „allow“ (z. B. Institution) noch nicht erfüllt",
                      s: "gehört zu einem Zeitalter, das noch nicht begonnen hat",
@@ -125,7 +125,7 @@ function tbSuche(q) {
   const nf = worte.join(" ");
   // Rang: Name beginnt mit / enthält die Suche, dann Schlüssel, dann alles andere
   const rang = k => { const n = tbFold(tbA(k).n); return n.startsWith(nf) ? 0 : n.includes(nf) ? 1 : k.includes(nf) ? 2 : 3; };
-  treffer.sort((a, b) => rang(a) - rang(b) || tbA(a).n.localeCompare(tbA(b).n, "de"));
+  treffer.sort((a, b) => rang(a) - rang(b) || tbA(a).n.localeCompare(tbA(b).n, LOC));
   return { treffer, worte: varianten.flat() };
 }
 
@@ -229,7 +229,7 @@ function tbAbschnitt(det) {
     for (const k of je[th]) (st[D.fortschritte[k].t || 0] ??= []).push(k);
     return `<div class="tb-thema"><h4>${esc(D.themen[th])} <small>${je[th].length}</small></h4>
       ${Object.keys(st).sort((a, b) => a - b).map(t => `<div class="tb-stufe"><span class="tb-sn">Stufe ${t}</span><div>${st[t]
-        .sort((a, b) => D.fortschritte[a].n.localeCompare(D.fortschritte[b].n, "de")).map(k => tbChip(k)).join("")}</div></div>`).join("")}</div>`;
+        .sort((a, b) => D.fortschritte[a].n.localeCompare(D.fortschritte[b].n, LOC)).map(k => tbChip(k)).join("")}</div></div>`).join("")}</div>`;
   }).join("");
   box.dataset.fertig = "1";
 }
@@ -245,7 +245,7 @@ function tbWeg(k) {
   const out = [], seen = new Set();
   const sammle = x => { for (const r of tbA(x)?.r || []) if (tbA(r) && !seen.has(r) && tbStatus(r) !== "e") { seen.add(r); sammle(r); out.push(r); } };
   sammle(k);
-  return out.sort((a, b) => (tbA(a).t || 0) - (tbA(b).t || 0) || tbA(a).n.localeCompare(tbA(b).n, "de"));
+  return out.sort((a, b) => (tbA(a).t || 0) - (tbA(b).t || 0) || tbA(a).n.localeCompare(tbA(b).n, LOC));
 }
 
 // Bedingungsbaum [Text, ok, Kinder] mit ✓ / ✗ / ?
@@ -269,7 +269,7 @@ function tbKostenpruefung(K) {
   return `<h5>Kostenprüfung – ${n("gleich")} von ${K.belege.length} gleich${n("abweichung") ? `, <span class="neg">${n("abweichung")} abweichend</span>` : ""}${n("offen") ? `, ${n("offen")} offen` : ""}</h5>
     <div class="scroll"><table><tr><th class="l">Fortschritt</th><th class="l">Land, Monat</th><th>Spiel</th><th>Ratgeber</th><th class="l">Aufschlüsselung des Spiels</th></tr>
     ${K.belege.map(b => `<tr><td class="l">${b.key ? tbChip(b.key) : esc(b.name)}</td><td class="l">${esc(b.tag)} ${b.quelle === "tooltip" ? "Tooltip" : esc(b.von) + (b.bis !== b.von ? "–" + esc(b.bis) : "")}</td>
-      <td>${fmt(b.spiel, 2)}</td><td class="${b.vergleich === "gleich" ? "pos" : b.vergleich === "abweichung" ? "neg" : ""}">${num(b.formel) ? `${fmt(b.formel, 2)} ${b.vergleich === "gleich" ? "✓" : "≠"}` : "offen"}</td>
+      <td>${fmt(b.spiel, 2)}</td><td class="${b.vergleich === "gleich" ? "pos" : b.vergleich === "abweichung" ? "neg" : ""}">${num(b.formel) ? `${fmt(b.formel, 2)} ${b.vergleich === "gleich" ? "✓" : "≠"}` : ue("offen")}</td>
       <td class="l hint">${b.quelle === "tooltip" ? `Forschungsfenster, „Zu Forschungsreihe hinzufügen“ – nur die Summe${b.einzig ? " (nur für ein Land)" : ""}` : b.zeilen.map(zeile).join(" · ")}</td></tr>`).join("")}</table></div>
     <p class="hint">Daten-Mod: Name, „Benötigt x von y“ und Aufschlüsselung der laufenden Forschung, alle Länder und Partien der Datenbank; dazu Kosten aus
       Tooltips des Forschungsfensters (Screenshots 31.10.). Ein belegter Fall (Zeitalter, gleiches/früheres Zeitalter, research_cost, einzigartig) gilt für alle
@@ -332,7 +332,7 @@ function tbDetail() {
       Stufe ${a.t || 0} im Baum${num(a.dp) ? ` (Feld depth ${a.dp})` : ""}${a.i ? ` · Symbol ${esc(a.i)}` : ""}<br>Spieldatei ${esc(datei || "–")}${a.itb ? ` · im Baum von ${tbChip(a.itb)}` : ""}</p>
     ${a.b ? `<p>${esc(a.b)}</p>` : ""}
     ${D.grund?.[k] ? `<p class="warn">${esc(D.grund[k])}</p>` : ""}
-    <h5>Kosten</h5><p>${s === "e" ? "erforscht" : tbKosten(k)}</p>
+    <h5>Kosten</h5><p>${s === "e" ? ue("erforscht") : tbKosten(k)}</p>
     ${wirk.length ? `<h5>Wirkungen</h5><table>${wirk.map(([m, n, t, r]) => `<tr><td class="l" title="${esc(m)}">${esc(n)}</td>
       <td class="${r > 0 ? "pos" : r < 0 ? "neg" : ""}">${esc(t)}</td></tr>`).join("")}</table>` : ""}
     ${(a.s || []).length ? `<h5>Schalter</h5><div>${a.s.map(([m, n]) => `<span class="tag" title="${esc(m)}">${esc(n)}</span>`).join("")}</div>` : ""}
@@ -349,7 +349,7 @@ function tbDetail() {
       : `<p>${s === "j" ? "Keine Voraussetzung offen – jetzt erforschbar." : s === "v" ? "Alle Vorgänger erforscht." : "–"}</p>`}` : ""}
     <h5>Vorgänger${(a.r || []).length > 1 ? ` <span class="hint">– alle nötig (Annahme)</span>` : ""}</h5>
     ${(a.r || []).length ? `<ul class="tb-baum">${kette(k)}</ul>` : `<p class="hint">keine – Wurzel im Zeitalter ${esc(z.name || "")}</p>`}
-    <h5>Nachfolger</h5>${(a.nf || []).length ? `<div>${a.nf.slice().sort((x, y) => tbA(x).n.localeCompare(tbA(y).n, "de")).map(x => tbChip(x)).join("")}</div>
+    <h5>Nachfolger</h5>${(a.nf || []).length ? `<div>${a.nf.slice().sort((x, y) => tbA(x).n.localeCompare(tbA(y).n, LOC)).map(x => tbChip(x)).join("")}</div>
       <p class="hint">${a.nf.length} direkt, ${nachAlle.size} insgesamt (auch Fortschritte anderer Länder und Kulturen).</p>` : `<p class="hint">keine</p>`}
     <p class="hint">Quellen: Spieldatei ${esc(datei || "advances")}; Status laut Spielstand ${esc(D.datum)}; Bedingungen geprüft gegen
       Spielstand (Land ${esc(D.fakten?.tag || "")}, Kultur ${esc(D.fakten?.kultur || "–")}, Religion ${esc(D.fakten?.religion || "–")}).</p>`;

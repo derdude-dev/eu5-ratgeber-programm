@@ -33,6 +33,7 @@ from eu5ratgeber import karte, pdxtools  # noqa: E402  (Ansicht Karte und Knopf 
 from eu5ratgeber import livetexte, sitzung  # noqa: E402  (Mehrspieler, Mod 0.32)
 from eu5ratgeber import ingame  # noqa: E402  (Seitenleiste im Spiel, Mod 0.26, 02.11.)
 import waechter  # noqa: E402  (läuft das Spiel? – Hintergrundbetrieb, 03.11.)
+from eu5ratgeber import seite, sprache  # noqa: E402  (Seite im Browser auf Englisch, 31.12.)
 from eu5ratgeber.sprache import ue  # noqa: E402
 
 WISSEN_VOLL = None   # Ordner des vollständigen Spielwissens, gesetzt in main()
@@ -541,13 +542,11 @@ def make_handler(db, names, wis):
             u = urlparse(self.path)
             q = parse_qs(u.query)
             if u.path in ("/", "/wiki", "/techbaum", "/karte"):    # eigene Ansichten (30.10., web/ansichten.js) auf derselben Seite
-                with open(WEB, "rb") as f:
-                    return self.send(200, f.read(), "text/html; charset=utf-8")
+                return self.send(200, seite.datei(WEB, sprache.DEUTSCH), "text/html; charset=utf-8")
             if u.path.endswith(".js") and "/" not in u.path[1:]:      # app.js, browser.js aus web/
                 p = os.path.join(os.path.dirname(WEB), os.path.basename(u.path))
                 if os.path.exists(p):
-                    with open(p, "rb") as f:
-                        return self.send(200, f.read(), "text/javascript; charset=utf-8")
+                    return self.send(200, seite.datei(p, sprache.DEUTSCH), "text/javascript; charset=utf-8")
             if u.path == "/api/partien":
                 with lock:
                     return self.send(200, history.partien(db))

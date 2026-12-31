@@ -105,7 +105,7 @@ function wkTreffer() {
     : e._n.startsWith(worte[0]) ? 1 : worte.every(w => e._n.includes(w)) ? 2
     : worte.every(w => e._k.includes(w) || e._n.includes(w)) ? 3 : 4;
   for (const e of liste) e._r = rang(e);
-  liste.sort((a, b) => a._r - b._r || d.typReihe.indexOf(a.t) - d.typReihe.indexOf(b.t) || a.n.localeCompare(b.n, "de"));
+  liste.sort((a, b) => a._r - b._r || d.typReihe.indexOf(a.t) - d.typReihe.indexOf(b.t) || a.n.localeCompare(b.n, LOC));
   return { liste, artZahl, typZahl, gesamt: basis.length };
 }
 
@@ -138,13 +138,13 @@ function wkWirkung(w) {
 }
 // Wert einer Modifikator-Quelle im Format des Modifikators (wiki._modformat)
 function wkWert(m, x) {
-  if (typeof x !== "number") return esc(x === "yes" ? "ja" : x === "no" ? "nein" : x);
+  if (typeof x !== "number") return esc(x === "yes" ? ue("ja") : x === "no" ? ue("nein") : x);
   const f = WK.d.mods[m]?.[4] || "", d0 = /\d/.test(f) ? +f.match(/\d/)[0] : null;
-  if (f[0] === "b") return x ? "ja" : "nein";
+  if (f[0] === "b") return x ? ue("ja") : ue("nein");
   const v = f[0] === "p" ? x * 100 : x;
   let d = d0 ?? (Math.abs(v) < 0.1 ? 3 : 2);
   while (d < 6 && v && Math.abs(v) < 0.5 * 10 ** -d) d++;          // sehr kleine Werte nicht als 0 zeigen
-  return (v > 0 ? "+" : "") + v.toLocaleString("de-DE", { maximumFractionDigits: d }).replace("-", "−")
+  return (v > 0 ? "+" : "") + v.toLocaleString(LOC, { maximumFractionDigits: d }).replace("-", "−")
     + (f[0] === "p" || f[0] === "a" ? " %" : "");
 }
 
@@ -227,10 +227,10 @@ function wkFilter() {
   const el = WK.el, d = WK.d;
   if (!d) return;
   const r = wkTreffer(), worte = wkWorte();
-  $("#wk_zahl", el).textContent = `${r.liste.length.toLocaleString("de-DE")} von ${Object.keys(d.e).length.toLocaleString("de-DE")} Einträgen`
+  $("#wk_zahl", el).textContent = `${r.liste.length.toLocaleString(LOC)} von ${Object.keys(d.e).length.toLocaleString(LOC)} Einträgen`
     + (worte.length ? ` für „${WK.q.trim()}“` : "");
   const chip = (wert, text, titel) => `<a href="#" class="${WK.za === wert ? "on" : ""}" data-wk-za="${wert}" title="${esc(titel || "")}">${text}</a>`;
-  $("#wk_za", el).innerHTML = chip("", "alle")
+  $("#wk_za", el).innerHTML = chip("", ue("alle"))
     + d.zeitalter.map((z, n) => chip(z.k, `${"I II III IV V VI".split(" ")[n] || n + 1} ${esc(z.n)}`, `ab ${z.jahr}`)).join("")
     + chip("ohne", "ohne Bezug", "ohne belegten Zeitalter-Bezug – von Beginn an oder unbekannt");
   $("#wk_arten", el).innerHTML = [["", "Alle Arten"], ...d.arten].map(([k, n]) => {
@@ -262,7 +262,7 @@ function wkUebersicht() {
   const proArt = k => E.filter(e => e.art === k).length;
   const ohne = E.filter(e => !(e.za || []).length).length;
   return `<h2>Mechaniken – Spielregeln von EU5 ${esc(d.version || "")}</h2>
-<p>${E.length.toLocaleString("de-DE")} Einträge: alle Spielbegriffe der Europedia des Spiels, die Zeitalter und weitere Mechaniken, die das
+<p>${E.length.toLocaleString(LOC)} Einträge: alle Spielbegriffe der Europedia des Spiels, die Zeitalter und weitere Mechaniken, die das
 Spiel mit Namen und Beschreibung führt. Texte und Zahlen stammen aus den Spieldateien; was der Ratgeber selbst zuordnet oder
 nachgerechnet hat, steht als <b>Regel des Ratgebers</b> dabei. ‹Wert im Spiel› markiert Stellen, die nur das laufende Spiel füllt.</p>
 <p>Je Eintrag: <b>Erklärung</b> (Text des Spiels), <b>Wirkung</b> (Modifikatoren der Spieldatei), <b>Wird verändert durch</b>
@@ -273,7 +273,7 @@ automatische Modifikatoren des Spiels, die mit dem Begriff wachsen), <b>Zeitalte
 <div class="wk_zeit">${d.zeitalter.map((z, n) => `<div class="card"><a href="#wiki/age/${esc(z.k)}"><b>${"I II III IV V VI".split(" ")[n] || ""} ${esc(z.n)}</b></a>
   <div class="qu">ab ${z.jahr}</div><a href="#" data-wk-filter="|${esc(z.k)}">${proZa(z.k)} Einträge mit Bezug</a></div>`).join("")}</div>
 <p class="hint">Zeitalter-Bezug nur, wenn belegt: ein Fortschritt dieses Zeitalters schaltet den Eintrag frei oder setzt ihn voraus,
-das Zeitalter ändert ihn (Spieldatei age) oder der Eintrag nennt sein Zeitalter selbst (Feld age). ${ohne.toLocaleString("de-DE")} Einträge
+das Zeitalter ändert ihn (Spieldatei age) oder der Eintrag nennt sein Zeitalter selbst (Feld age). ${ohne.toLocaleString(LOC)} Einträge
 ohne belegten Bezug: <a href="#" data-wk-filter="|ohne">zeigen</a>.</p>
 <div class="wk_t">Arten</div>
 <div class="wk_artgrid">${d.arten.map(([k, n]) => `<a href="#" class="card" data-wk-filter="${k}|"><b>${esc(n)}</b><span class="qu">${proArt(k)}</span></a>`).join("")}</div>
@@ -318,7 +318,7 @@ function wkZeitalter(e, k) {
          die übrigen stehen mit Schlüssel. Ob ein Wert gegenüber dem vorigen Zeitalter neu ist, zeigen die Einträge darunter.</p>`)
     + wkAbschnitt("Einträge mit Bezug zu diesem Zeitalter", "Regel des Ratgebers (Belege je Eintrag)",
       Object.entries(WK_ZA_ART).filter(([a]) => mitBezug[a]).map(([a, t]) =>
-        `<div class="wk_t">${esc(t)} (${mitBezug[a].size})</div>${wkVerweise([...mitBezug[a]].sort((x, y) => d.e[x].n.localeCompare(d.e[y].n, "de")), 30)}`).join(""));
+        `<div class="wk_t">${esc(t)} (${mitBezug[a].size})</div>${wkVerweise([...mitBezug[a]].sort((x, y) => d.e[x].n.localeCompare(d.e[y].n, LOC)), 30)}`).join(""));
 }
 
 function wkEintrag() {
@@ -359,7 +359,7 @@ function wkEintrag() {
         + (z[3] ? ` <a href="#techbaum/${esc(z[3])}" class="qu">im Fortschrittsbaum</a>` : "") + `</li>`).join("")}</ul>`
       : `<p class="qu">Kein belegter Zeitalter-Bezug – von Beginn an verfügbar oder nicht aus den Spieldateien ablesbar.</p>`);
   const vdRang = ([m, erst]) => d.mods[m][3] === "s" ? 2 : erst ? 0 : 1;    // zuerst genannt, auch genannt, aus dem Schlüssel
-  const vd = (d.vd[id] || []).slice().sort((a, b) => vdRang(a) - vdRang(b) || d.mods[a[0]][0].localeCompare(d.mods[b[0]][0], "de"));
+  const vd = (d.vd[id] || []).slice().sort((a, b) => vdRang(a) - vdRang(b) || d.mods[a[0]][0].localeCompare(d.mods[b[0]][0], LOC));
   if (vd.length)
     html += wkAbschnitt(`Wird verändert durch (${vd.length} Modifikatoren)`, "Regel des Ratgebers",
       `<p class="hint">Modifikatoren, deren Erklärung im Spiel (MODIFIER_TYPE_DESC_…) diesen Begriff verlinkt; „zuerst genannt“ = erster
@@ -377,7 +377,7 @@ function wkEintrag() {
   if (e.l?.length) html += wkAbschnitt("Im Text erwähnt", "Verweise der Erklärung", wkVerweise(e.l));
   const rein = d.rein[id] || [];
   if (rein.length) html += wkAbschnitt(`Erwähnt bei (${rein.length})`, "Einträge, deren Erklärung hierher verweist",
-    wkVerweise(rein.slice().sort((a, b) => d.e[a].n.localeCompare(d.e[b].n, "de"))));
+    wkVerweise(rein.slice().sort((a, b) => d.e[a].n.localeCompare(d.e[b].n, LOC))));
   html += `<p class="hint">Einordnung „${esc(d.artName[e.art])}“: ${esc(e.ag)} (Regel des Ratgebers). Der Linkgraph trennt Ursache und
     Wirkung nicht – „Im Text erwähnt“ und „Erwähnt bei“ sind nur Verweise.</p>`;
   box.innerHTML = html;

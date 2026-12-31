@@ -54,7 +54,8 @@ def main():
               "--paths", str(ROOT), "--paths", str(ROOT / "tools"), "--version-file", str(BAU / "version.txt"),
               "--icon", str(ROOT / "assets" / "ratgeber.ico"),
               "--add-data", f"{ROOT / 'web'};web", "--add-data", f"{ROOT / 'analysis' / 'MECHANIK.md'};analysis",
-              "--add-data", f"{ROOT / 'eu5ratgeber' / 'texte_en.json'};eu5ratgeber"]
+              "--add-data", f"{ROOT / 'eu5ratgeber' / 'texte_en.json'};eu5ratgeber",
+              "--add-data", f"{ROOT / 'eu5ratgeber' / 'texte_seite_en.json'};eu5ratgeber"]
     befehl += [x for m in OHNE for x in ("--exclude-module", m)]
     subprocess.run(befehl + [str(ROOT / "tools" / "programm.py")], check=True)
     ordner = ZIEL / NAME
@@ -64,6 +65,7 @@ def main():
     shutil.copyfile(ROOT / "LICENSE", ordner / "LICENSE.txt")
     shutil.copyfile(ROOT / "NOTICE.md", ordner / "NOTICE.txt")
     shutil.copyfile(ROOT / "release" / "LIESMICH.txt", ordner / "LIESMICH.txt")
+    shutil.copyfile(ROOT / "release" / "README_en.txt", ordner / "README.txt")
     shutil.copyfile(ROOT / "release" / "Ratgeber beenden.bat", ordner / "Ratgeber beenden.bat")
     z = ZIEL / f"EU5-Ratgeber-{t}-windows.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as a:

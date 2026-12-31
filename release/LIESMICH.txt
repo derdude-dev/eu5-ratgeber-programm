@@ -37,8 +37,8 @@ Mod und Programm müssen zusammenpassen. Sonst zeigt die Seite eine Warnung.
 
 GUT ZU WISSEN
 
-- Seitenleiste auf Deutsch und Englisch, in anderen Spielsprachen auf Englisch.
-  Die Seite im Browser gibt es vorerst nur auf Deutsch.
+- Seitenleiste und Seite im Browser auf Deutsch und Englisch, in anderen Spielsprachen
+  auf Englisch. English instructions: README.txt.
 - Die Karte (oben auf der Seite) zeigt Länder, Kontrolle, Märkte und mehr. „Abspielen“
   lässt die Grenzen seit Spielbeginn ablaufen.
 - „In PDX Tools öffnen“ auf der Karte öffnet pdx.tools, eine Seite anderer Entwickler,

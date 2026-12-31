@@ -2,7 +2,7 @@
 // EU5 Ratgeber - Seite. Daten: /api/partien, /api/daten?partie=… (history.series), Markierungen per POST.
 
 const $ = (s, el = document) => el.querySelector(s);
-const nf = (d = 1) => new Intl.NumberFormat("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (d = 1) => new Intl.NumberFormat(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmt = (v, d = 1) => (v === null || v === undefined || typeof v !== "number" || Number.isNaN(v)) ? "–" : nf(d).format(v);
 const pct = (v, d = 0) => (typeof v !== "number") ? "–" : nf(d).format(v * 100) + " %";
 const sgn = (v, d = 1) => (typeof v !== "number") ? "–" : (v > 0 ? "+" : "") + nf(d).format(v);
@@ -245,15 +245,14 @@ function finanzen(d, P) {
     const ki = F["ki_" + k], k0 = F["k_" + k];                       // Kosten mit / ohne Info-Funktion; nur zeigen, wenn verschieden
     return `Regler ${pct(F["p_" + k], 0)}${num(ki) && num(k0) && Math.abs(Math.abs(ki) - Math.abs(k0)) > 0.005 ? ` · ohne Info ${fmt(k0, 2)}` : ""}`;
   };
-  const SAVE_REG = { Heer: "ArmyMaintenance", Flotte: "NavyMaintenance", Festungen: "FortMaintenance", Gebäude: "UpkeepMaintenance" };
   const ausRows = F
     ? [...REG_AUS.map(([k, l]) => ({ l, v: Math.abs(F["ki_" + k] ?? F["k_" + k] ?? 0), st: regSt(k) })),
        { l: "Söldner", v: lm.last_months_mercenary_maintenance }, { l: "Seeleute", v: lm.last_months_sailor_expense },
        { l: "Stabilitäts-Investition", v: aland.eco_GetStabilityInvestmentExpense }].filter(x => num(x.v)).sort((a, b) => b.v - a.v)   // alle Regler, auch bei 0
-    : [["Heer", lm.last_months_army_maintenance], ["Söldner", lm.last_months_mercenary_maintenance], ["Flotte", lm.last_months_navy_maintenance],
-       ["Seeleute", lm.last_months_sailor_expense], ["Festungen", lm.last_months_fort_maintenance],
-       ["Gebäude", lm.last_months_building_maintenance]].filter(x => num(x[1]))
-       .map(([l, v]) => ({ l, v, st: SAVE_REG[l] && num((w.unterhalt_regler || {})[SAVE_REG[l]]) ? `Regler ${pct(w.unterhalt_regler[SAVE_REG[l]], 0)}` : "" }));
+    : [["Heer", lm.last_months_army_maintenance, "ArmyMaintenance"], ["Söldner", lm.last_months_mercenary_maintenance], ["Flotte", lm.last_months_navy_maintenance, "NavyMaintenance"],
+       ["Seeleute", lm.last_months_sailor_expense], ["Festungen", lm.last_months_fort_maintenance, "FortMaintenance"],
+       ["Gebäude", lm.last_months_building_maintenance, "UpkeepMaintenance"]].filter(x => num(x[1]))
+       .map(([l, v, k]) => ({ l, v, st: num((w.unterhalt_regler || {})[k]) ? `Regler ${pct(w.unterhalt_regler[k], 0)}` : "" }));
   const aus = withRest(ausT, ausRows.map(r => ({ ...r, c: "--c5" })));
   // Aufschlüsselungen einzelner Posten laut Spiel (Daten-Mod), aufklappbar unter den Ausgaben
   const ausTexte = [["Hof – Kosten", TL.GetCourtSpendingCostDetails], ["Flotte – Kosten je Schiff", TL.GetNavyCostsByDefinition],
@@ -319,7 +318,7 @@ function finanzen(d, P) {
 // ab 1340), Spielstand-Werte gestrichelt; Zeitraum-Schalter für alle Diagramme (die Startmonate 1337 mit Einkommen 70 → 16
 // stauchen sonst die Achse); Tabelle „Entwicklung seit Spielbeginn“; eigene Monatsdiagramme statt zweier Reihen auf einer Achse;
 // Gesellschaftswerte über die Zeit. Begriff „Steuergrundlage“ wie im Spiel.
-const ZEITRAUM = [["12", "12 Monate"], ["36", "3 Jahre"], ["alle", "alles"]];
+const ZEITRAUM = [["12", "12 Monate"], ["36", "3 Jahre"], ["alle", ue("alles")]];
 let VERLAUF_BAU = null;                       // baut die Diagramme für einen Zeitraum neu (Schalter oben in der Kachel)
 document.addEventListener("click", e => {
   const b = e.target.closest?.("button[data-zeitraum]");
@@ -464,8 +463,8 @@ function wirkung(d, P) {
 // Begründung mit Zahlen und die Wirkung – berechnet (geprüfte Formel), Spielwert (Zahl so aus dem Spiel) oder messen (keine
 // Formel: nach dem Umsetzen markieren, die Kachel Entscheidungen misst vorher/nachher). Die Kachelköpfe zeigen weiter den
 // Zustand (Warnungen), hier steht nur die Handlung. „umgesetzt“ legt die Markierung mit dem Spieldatum des letzten Monats an.
-const EMPF_PRIO = { hoch: "wichtig", mittel: "mittel", niedrig: "später" };
-const EMPF_WIRK = { berechnet: "berechnet", Spielwert: "Spielwert", messen: "messen" };
+const EMPF_PRIO = { hoch: ue("wichtig"), mittel: ue("mittel"), niedrig: "später" };
+const EMPF_WIRK = { berechnet: ue("berechnet"), Spielwert: "Spielwert", messen: ue("messen") };
 const EMPF_KACHEL = { orte: "Orte", produktion: "Produktion", gueter: "Güter", staende: "Stände", diplomatie: "Diplomatie",
                       finanzen: "Finanzen", empfehlungen: "Empfehlungen", krankheiten: "Krankheiten",
                       nachbarn: "Nachbarn und Kriegsgelegenheiten", handel: "Handel", wirtschaftsplan: "Wirtschaftsplan",
@@ -484,7 +483,7 @@ function wpStatus(s = {}) {
   const fehlt = s.fortschritt ? `<span class="neg">Fortschritt fehlt:</span> ${esc(s.fortschritt.join(" / "))}` : "";
   return s.bei_uns ? `<span class="pos">bei uns ×${s.bei_uns}</span>`
     : s.sonder ? (s.freischaltung ? `Sondergebäude${fehlt ? ` – ${fehlt}` : " – freigeschaltet"}${s.landbedingung ? ", mit Bedingung des Landes" : ""}` : "Sondergebäude")
-    : fehlt || (s.landbedingung ? "mit Bedingung des Landes" : "freigeschaltet");
+    : fehlt || (s.landbedingung ? "mit Bedingung des Landes" : ue("freigeschaltet"));
 }
 function wirtschaftsplanKachel(d, P) {
   const WP = d.wirtschaftsplan || {};
@@ -519,7 +518,7 @@ function wirtschaftsplanKachel(d, P) {
     { t: "Gut", l: true, f: r => `${gname(r.gut)}${F.reihung === "knapp" ? (r.knapp ? ` <span class="warn">knapp</span>` : ` <span class="hint">gedeckt</span>`) : ""}` },
     { t: "Anteil am Schwerpunkt", f: r => pct(r.anteil, r.anteil < 0.1 ? 1 : 0) },
     wertSp && { t: wertSp[0], f: r => fmt(r.wert, wertSp[1]) },
-    fk === "gewinn" && { t: "beste baubare Gebäudeart", l: true, f: r => r.gebaeude ? `${bname(r.gebaeude)}<div class="hint">${esc(r.quelle || "")}</div>` : "–" },
+    fk === "gewinn" && { t: "beste baubare Gebäudeart", l: true, f: r => r.gebaeude ? `${bname(r.gebaeude)}<div class="hint">${esc(wert(r.quelle || ""))}</div>` : "–" },
     { t: "Preis (Gold)", f: r => num(G[r.gut].preis) ? `${fmt(G[r.gut].preis, 2)} <span class="hint">Grundpreis ${fmt(G[r.gut].grundpreis, 2)}</span>` : "–" },
     { t: "Preis ÷ Grundpreis", f: r => verh(r.gut) },
     { t: "Preisverlauf", f: r => (G[r.gut].verlauf || []).length > 1 ? spark(G[r.gut].verlauf, { w: 70, h: 18, color: "--c4" }) : "–" },
@@ -539,7 +538,7 @@ function wirtschaftsplanKachel(d, P) {
   const zollTxt = e => num(e.zoll_satz) && e.zoll_satz > 0 ? `${esc(e.zoll_land_name || e.zoll_land)} ${pct(e.zoll_satz, 0)}` : "–";
   const bestTxt = e => !e.bestellung ? "–" : e.bestellung.art === "gleich"
     ? `<span class="pos">schon in Nr. ${esc(e.bestellung.id)}</span>${e.bestellung.route ? "" : ` <span class="hint">(ohne Route)</span>`}`
-    : `<span class="neg">Nr. ${esc(e.bestellung.id)} führt ${e.bestellung.richtung === "ausfuhr" ? "aus" : "ein"}</span>`;
+    : `<span class="neg">Nr. ${esc(e.bestellung.id)} führt ${e.bestellung.richtung === "ausfuhr" ? ue("aus") : ue("ein")}</span>`;
   const bestellKarte = HF ? `<div class="card" style="grid-column:1/-1"><h3>Handelsbestellungen – ${esc(F.name)}</h3>
     <p><b>Im Spiel:</b> Markt ${esc(HV.markt)} → Handelsbestellung „Benutzerdefiniert“ → „${HF.richtung === "einfuhr" ? "Einfuhreintrag" : "Ausfuhreintrag"} hinzufügen“;
       Modus <b>${esc(HF.modus.name)}</b> – ${esc(HF.modus.text)}.${num(HF.mindestgewinn) ? ` „Min. Gewinn“ ${fmt(HF.mindestgewinn, 2)} je Händlerkapazität (Standard).`
@@ -566,7 +565,7 @@ function wirtschaftsplanKachel(d, P) {
       je Einheit (beobachtet 1,0–2,7). Einfuhrzölle stehen nicht im Spielstand. Höchstens 5 Vorschläge
       in der Reihenfolge des Schwerpunkts; Preise laut Spielstand ${esc(d.meta.datum)}.</p></div>` : "";
   // Stufe 2 und 3: Ketten mit Gewinn je Stufe
-  const gew = b => b.gewinn ? `${fmt(b.gewinn.je_stufe, 3)}<div class="hint">${esc(b.gewinn.quelle)}: ${b.gewinn.gebaeude} Gebäude, ${fmt(b.gewinn.stufen, 0)} Stufen${b.gewinn.laender ? `, ${b.gewinn.laender} Länder` : ""}${b.gewinn.eigene ? `, davon ${b.gewinn.eigene} eigene` : ""}</div>` : "–";
+  const gew = b => b.gewinn ? `${fmt(b.gewinn.je_stufe, 3)}<div class="hint">${esc(wert(b.gewinn.quelle))}: ${b.gewinn.gebaeude} Gebäude, ${fmt(b.gewinn.stufen, 0)} Stufen${b.gewinn.laender ? `, ${b.gewinn.laender} Länder` : ""}${b.gewinn.eigene ? `, davon ${b.gewinn.eigene} eigene` : ""}</div>` : "–";
   const eig = b => b.eigen ? `${sgn(b.eigen.gewinn_je_stufe, 2)}<div class="hint">${num(b.eigen.steuer_je_stufe) ? `Steuergrundlage ${sgn(b.eigen.steuer_je_stufe, 2)} · ` : ""}Stufe ${fmt(b.eigen.stufe, 0)}/${fmt(b.eigen.max, 0)}</div>` : "–";
   const eingang = pm => Object.entries(pm.eingang || {}).map(([g, m]) => { const x = G[g] || {}, da = x.eigene_rgo?.length || x.eigene_gebaeude?.length;
       return `${gname(g)} ${fmt(m, 2)}${da ? ` <span class="pos">bei uns</span>` : num(x.verh) ? ` <i>${verh(g)}</i>` : ` <span class="neg">fehlt im Markt</span>`}`; }).join(", ");
@@ -624,11 +623,11 @@ function wirtschaftsplanKachel(d, P) {
            title="Markierung zum ${esc(datumW)} anlegen – die Kachel Entscheidungen misst die Wirkung">umgesetzt – markieren</button>`; };
   const planKarte = `<div class="card" style="grid-column:1/-1"><h3>Bauplan – ${esc(F.name)}</h3>${(F.plan || []).length ? table([
       { t: "Nr", f: st => String(st.nr) },
-      { t: "Was", l: true, f: st => `<b>${esc(st.was)}</b><div class="hint">${esc(GRUPPE[st.gruppe] || "")} · ${esc(st.kategorie)}${st.kategorie_spiel ? ` (${esc(st.kategorie_spiel)})` : ""}</div>` },
+      { t: "Was", l: true, f: st => `<b>${esc(st.was)}</b><div class="hint">${esc(GRUPPE[st.gruppe] || "")} · ${esc(wert(st.kategorie))}${st.kategorie_spiel ? ` (${esc(st.kategorie_spiel)})` : ""}</div>` },
       { t: "Wo", l: true, f: st => esc(st.ort) },
       { t: "Warum", l: true, f: st => esc(st.warum) },
       { t: "Voraussetzung", l: true, f: st => st.voraussetzung === "–" ? "–" : esc(st.voraussetzung).replace(/; /g, "<br>") },
-      { t: "Wirkung", l: true, f: st => `${esc(st.wirkung)}<div class="hint">${esc(st.quelle || "")}</div>` },
+      { t: "Wirkung", l: true, f: st => `${esc(st.wirkung)}<div class="hint">${esc(wert(st.quelle || ""))}</div>` },
       { t: "Kosten", l: true, f: st => esc(st.kosten).replace(/; /g, "<br>") },
       { t: "", l: true, f: knopfW }], F.plan, { scroll: true }) : `<p class="hint">Kein Schritt – für diesen Schwerpunkt ist nichts knapp oder es fehlen Daten.</p>`}
     <p class="hint">Reihenfolge: 1. Ausbau mit bekannten Spielwerten (Rohstoff, eigene Gebäude unter der Höchststufe), 2. Neubau eines Herstellers
@@ -639,12 +638,16 @@ function wirtschaftsplanKachel(d, P) {
   return { head, body: wahl + `<div class="stgrid">${planKarte}${bedarfKarte}${bestellKarte}${kettenKarte}${wirkKarte}</div>` };
 }
 
+// Empfehlungen zum gewählten Schwerpunkt in ihrer Reihenfolge – für die Kachel und für die Ansicht Karte (karte.js)
+function empfListe(d) {
+  const fk = wpFokus(d), rang = r => r.rang?.[fk] ?? 9999;
+  return (d.empfehlungen || []).filter(r => !r.fokus || r.fokus === fk).sort((a, b) => rang(a) - rang(b));
+}
 function empfehlungen(d, P) {
   // Handelsbestellungen je Schwerpunkt (29.10.): der Server liefert eine Empfehlung je Schwerpunkt (Feld fokus) – gezeigt wird nur die
   // des in der Kachel Wirtschaftsplan gewählten
   // Reihenfolge je Schwerpunkt (05.11.): rechnet der Server (empfehlungen.reihe, Feld rang) – dieselbe wie in der Seitenleiste im Spiel
-  const fkE = wpFokus(d), rangE = r => r.rang?.[fkE] ?? 9999;
-  const E = (d.empfehlungen || []).filter(r => !r.fokus || r.fokus === fkE).sort((a, b) => rangE(a) - rangE(b)), marks = d.markierungen || [];
+  const fkE = wpFokus(d), E = empfListe(d), marks = d.markierungen || [];
   const n = p => E.filter(r => r.prio === p).length;
   const head = hd({
     big: [{ l: "Empfehlungen", v: String(E.length) },
@@ -665,7 +668,7 @@ function empfehlungen(d, P) {
       <h5>Was tun</h5><p>${esc(r.handlung)}</p>
       <h5>Warum</h5><ul>${r.gruende.map(g => `<li>${esc(g)}</li>`).join("")}</ul>
       <h5>Wirkung – ${esc(EMPF_WIRK[r.wirkung.art] || r.wirkung.art)}</h5><p>${esc(r.wirkung.text)}</p>
-      <div class="empf-fuss">${r.kachel && r.kachel !== "empfehlungen" ? `<a href="#${esc(r.kachel)}" data-oeffne="${esc(r.kachel)}">→ Kachel ${esc(EMPF_KACHEL[r.kachel] || (r.kachel.startsWith("krieg_") ? "Krieg" : r.kachel))}</a>` : ""}${knopf}</div></div>`;
+      <div class="empf-fuss">${r.kachel && r.kachel !== "empfehlungen" ? `<a href="#${esc(r.kachel)}" data-oeffne="${esc(r.kachel)}">→ Kachel ${esc(EMPF_KACHEL[r.kachel] || (r.kachel.startsWith("krieg_") ? "Krieg" : r.kachel))}</a>` : ""}${r.karte ? `<a href="#karte/empf/${esc(encodeURIComponent(r.id))}">Auf der Karte zeigen</a>` : ""}${knopf}</div></div>`;
   };
   return { head, body: `<div class="stgrid">${E.map(karte).join("")}</div>
     <p class="hint">Regeln auf Spielstand ${esc(d.meta.datum)} und Daten-Mod ${esc(d.live?.at(-1)?.datum || "–")}. Wirkung: <b>berechnet</b> = geprüfte Formel
@@ -689,7 +692,7 @@ function entscheidungen(d, P) {
   const tag = esc(L.at(-1)?.datum || d.meta.datum);
   const zeit = e => e.von ? `<span class="hint">zwischen ${esc(e.von)} und</span> ${esc(e.datum)}` : esc(e.datum);
   const erkannt = offen.length ? `<div class="card" style="margin-top:14px"><h3>Erkannte Änderungen – ${offen.length}</h3>${table([
-      { t: "Datum", f: zeit }, { t: "Art", f: e => esc(e.art) }, { t: "Was", l: true, f: e => esc(e.text) },
+      { t: "Datum", f: zeit }, { t: "Art", f: e => esc(wert(e.art)) }, { t: "Was", l: true, f: e => esc(e.text) },
       { t: "", f: e => `<button data-ueb-datum="${esc(e.datum)}" data-ueb-text="${esc(e.text)}" data-ueb-partie="${esc(d.meta.partie_id)}" title="als Entscheidung markieren">übernehmen</button>` }], offen)}
     <p class="hint">Aus den Spielständen (Privilegien, Gesetze, Reformen, Gebäude, Orte – Datum = späterer Spielstand) und den Monatswerten des
       Daten-Mods (Herrscherwechsel, Regler ab 5 Prozentpunkten, Klientelländer, Rivalen; Privilegien auf den Monat genau, wenn erkennbar).
@@ -873,7 +876,7 @@ function regierung(d, P) {
   const ziele = k => Object.values(k?.ziele || {}).filter(v => !/^\w+:\d+$/.test(v)).join(", ") || "–";
   const laeuft = k => { const s = kabSave.find(x => x.platz === k.id), t = k.tage ?? k.werte?.tage;
     return num(t) && t < 0 ? `${datum(s?.seit)} <span class="hint">${fmt(-t, 0)} Tage</span>` : num(t) ? `noch ${fmt(t, 0)} Tage` : datum(s?.seit); };
-  const wirkung = (txt, label = "zeigen") => txt ? `<details><summary>${label}</summary>${breakdown(txt)}</details>` : "";
+  const wirkung = (txt, label = ue("zeigen")) => txt ? `<details><summary>${label}</summary>${breakdown(txt)}</details>` : "";
   const kab = kabLive.length ? table([
     { t: "Person", l: true, f: k => esc(k.person) }, { t: "Aktion", l: true, f: k => esc(k.aktion) },
     { t: "Fortschritt", f: k => fmt(k.fortschritt ?? k.werte?.fortschritt, 1) + " %" },
@@ -939,7 +942,7 @@ function regierung(d, P) {
       ${DT.GetLivingMembersInfo ? `<details class="more"><summary>lebende Mitglieder der Dynastie</summary>${breakdown(DT.GetLivingMembersInfo)}</details>` : ""}
       ${DT.GetRulerHistoryInfo ? `<details class="more"><summary>Herrschergeschichte</summary>${breakdown(DT.GetRulerHistoryInfo)}</details>` : ""}
       ${hof.length ? `<details class="more"><summary>Personen des Landes – ${hof.length}</summary>${table([{ t: "Name", l: true, f: p => esc(p.name) },
-        { t: "Alter", f: p => fmt(p.GetAgeInYears, 0) }, { t: "im Kabinett", f: p => p.HoldsCabinetPosition ? "ja" : "" }],
+        { t: "Alter", f: p => fmt(p.GetAgeInYears, 0) }, { t: "im Kabinett", f: p => p.HoldsCabinetPosition ? ue("ja") : "" }],
         hof.slice().sort((a, b) => (b.HoldsCabinetPosition || 0) - (a.HoldsCabinetPosition || 0)), { scroll: false })}</details>` : ""}`;
   // Politischer Einfluss (1.4): Stand, Veränderung je Monat und Tooltip der Kopfleiste (Mod ab 0.24), Preise der Aktionen (Spieldateien)
   const TL = Object.values(AT.land || {})[0] || {};
@@ -956,13 +959,13 @@ function regierung(d, P) {
   const bQuellen = b => (b.quellen || []).map(q => `${esc(q.name)}${q.teil ? ` (${esc(q.teil)})` : ""}: ${sgn(q.wert * 100, 0)} %`).join("<br>");
   const buero = bListe.length ? `<div class="card"><h3>Bürokratien</h3>${table([
       { t: "Bürokratie", l: true, f: b => `<span title="${esc(b.beschreibung || "")}">${esc(b.name)}</span>` },
-      { t: "eingeführt", f: b => b.aktiv ? "ja" : "–" },
+      { t: "eingeführt", f: b => b.aktiv ? ue("ja") : "–" },
       { t: "Auswirkung", f: b => num(b.imp) ? `${sgn(b.imp * 100, 0)} %` : "–", cls: b => posneg(b.imp) },
       { t: "Quellen der Auswirkung (Spieldateien)", l: true, f: b => bQuellen(b) || "–" }], bListe, { scroll: false })}
     <p class="hint">Auswirkung = Modifikator „Auswirkung (…)“ der Bürokratie (&lt;Schlüssel&gt;_impact_modifier, Daten-Mod landmod). Wie stark er die
       Bürokratie verändert, zeigt das Spiel im Tooltip der Bürokratie – hier nicht nachgerechnet. Beschreibung beim Zeigen auf den Namen.</p></div>` : "";
   const einfluss = num(peWert) ? `<div class="card"><h3>Politischer Einfluss</h3><div class="brk">
-      ${zeileAuf("Stand", `${fmt(peWert, 1)}${num(peMax) ? ` <span class="hint">von ${fmt(peMax, 0)}</span>` : ""}${num(peAnteil) ? ` <span class="hint">${pct(peAnteil, 0)}</span>` : ""}`,
+      ${zeileAuf("Bestand", `${fmt(peWert, 1)}${num(peMax) ? ` <span class="hint">von ${fmt(peMax, 0)}</span>` : ""}${num(peAnteil) ? ` <span class="hint">${pct(peAnteil, 0)}</span>` : ""}`,
                  TL.pe_beschreibung, "GetCurrencyTooltipDescription('political_influence')")}
       ${zeileAuf("Veränderung je Monat", num(peMon) ? sgn(peMon, 2) : "–", TL.pe_aufschluesselung, "GetMonthlyCurrencyChangeBreakdown('political_influence')")}</div>
       ${(d.einfluss_preise || []).length ? `<details class="more"><summary>Preise in Politischem Einfluss – ${d.einfluss_preise.length} Aktionen${peTeuer ? `, ${peTeuer} teurer als der Stand` : ""}</summary>
@@ -977,7 +980,7 @@ function regierung(d, P) {
           kabLive.length ? { l: "Kabinett", v: kabLive.map(k => `${esc(k.aktion)} <i>${fmt(k.fortschritt, 0)} %</i>`).join("<br>"), cls: "wort" }
                          : kabSave.length ? { l: "Kabinett", v: kabSave.map(k => esc(k.aktion_name || "–")).join("<br>"), cls: "wort" } : null],
     small: [num(lv.ruler_reign) && { l: "Regierungszeit", v: `${fmt(lv.ruler_reign, 0)} Jahre` },
-            ruler && { l: "Erbe", v: erbe ? esc(erbe.name) : "keiner", cls: erbe ? "" : "neg" },
+            ruler && { l: "Erbe", v: erbe ? esc(erbe.name) : ue("keiner"), cls: erbe ? "" : "neg" },
             num(lv.complacency) && { l: "Selbstgefälligkeit", v: fmt(lv.complacency, 2), title: "complacency laut Daten-Mod (bis 1.3)" },
             num(peWert) && { l: "Politischer Einfluss", v: `${fmt(peWert, 1)}${num(peMon) ? ` <i>${sgn(peMon, 2)} / Monat</i>` : ""}`,
                              title: "political_influence laut Daten-Mod (ab 1.4)" },
@@ -1041,7 +1044,7 @@ function religion(d, P) {
   const kapUsed = L.used_cultures_capacity ?? L.GetTotalCultureCapacityUsed, kapMax = L.GetCulturalCapacity ?? LM.cultures_capacity;
   // Kosten je akzeptierter Kultur: Zeile „Friesisch (Akzeptiert): 0.15“ in GetAcceptedCulturesInfo
   const kosten = Object.fromEntries([...String(TL.GetAcceptedCulturesInfo || "").matchAll(/^(\S[^:\n]*?) \(Akzeptiert\):\s*([\d.]+)/gm)].map(m => [m[1], +m[2]]));
-  const ST = { Primary: "Primärkultur", Accepted: "akzeptiert", Tolerated: "toleriert" };
+  const ST = { Primary: "Primärkultur", Accepted: ue("akzeptiert"), Tolerated: ue("toleriert") };
 
   // Kopf: groß Reformwunsch · Toleranz · Kulturtradition · Kultureinfluss; klein Religion weltweit, Kardinäle, Sakralstätten, Zehnt, Kultur, Kunst
   const head = hd({
@@ -1070,7 +1073,7 @@ function religion(d, P) {
     ${zl("Gläubige", menge(TR.GetTotalPopulation))}
     ${R.HasHolySites === 1 ? zl("Sakralstätten", fmt(R.GetNumHolySites, 0)) : ""}
     ${R.HasCardinals === 1 ? zl("Kardinäle", fmt(R.total_cardinals, 0)) : ""}
-    ${R.HasReligiousHead === 1 ? zl("Religionsoberhaupt", "ja") : ""}
+    ${R.HasReligiousHead === 1 ? zl("Religionsoberhaupt", ue("ja")) : ""}
     ${zl("Reformwunsch", num(rd) ? `${fmt(rd * 100, 2)} % <span class="hint">${num(rdChg) ? sgn(rdChg * 100, 2) + " % / Monat" : ""}</span>` : "–", rdTxt, "GetReformDesireInfo")}
     ${zl("Wirkung der Religion", "", TR.GetEffect, "GetEffect")}</div>
     ${R.HasCardinals === 1 ? `<p class="hint">Kardinäle bekommt ein Land über das Gebäude „Kardinalssitz“ (Spielbeschreibung „Kardinal“, auch in 1.4).</p>` : ""}</div>`;
@@ -1260,11 +1263,11 @@ function krankheiten(d, P) {
   const KR = (K || {}).krankheiten || {};
   const name = k => KR[k]?.name || KW.krankheiten?.[k]?.name || k;
   const reihe = Object.keys(KR).length ? Object.keys(KR) : Object.keys(KW.krankheiten || {});
-  const nachName = [...reihe].sort((a, b) => name(a).localeCompare(name(b), "de"));     // wie die Liste im Spiel
+  const nachName = [...reihe].sort((a, b) => name(a).localeCompare(name(b), LOC));     // wie die Liste im Spiel
   const gdr = modWert(d, "global_disease_resistance");
   // Mod-Texte zum Schwarzen Tod (ab 0.18): GetDeaths in Tausend mit deutschem Komma („49,588“ = 49.588 Tote, Test 0.18),
   // Tooltip „… hat sich bislang auf 175 Orte ausgebreitet“
-  const deZahl = s => /^[\d.]+(,\d+)?$/.test(String(s ?? "").trim()) ? +String(s).trim().replace(/\./g, "").replace(",", ".") : null;
+  const deZahl = s => (EN ? /^[\d,]+(\.\d+)?$/ : /^[\d.]+(,\d+)?$/).test(String(s ?? "").trim()) ? +String(s).trim().replace(EN ? /,/g : /\./g, "").replace(",", ".") : null;
   const bdToteLive = deZahl(STX.tote), bdOrteWelt = deZahl((String(STX.tooltip || "").match(/auf\s+([\d.]+)\s+Orte/) || [])[1]);
   const live = Object.keys(SO).length > 0;
   // Ausbreitung je eigenem Ort: Mod 0.18 (pres_<k>), sonst GetDiseaseInfectionPercentage (disease_<k>, seit 0.12), sonst Spielstand
@@ -1275,7 +1278,7 @@ function krankheiten(d, P) {
   const befallen = P.orte.filter(o => reihe.some(k => ausbr(o, k) > 0));
   const toteLive = reihe.map(k => SL["tote_" + k]).filter(num);
   const tote = toteLive.length ? sum(toteLive) : K?.tote_uns;
-  const ab = (K?.ausbrueche || []).slice().sort((a, b) => name(a.krankheit).localeCompare(name(b.krankheit), "de"));
+  const ab = (K?.ausbrueche || []).slice().sort((a, b) => name(a.krankheit).localeCompare(name(b.krankheit), LOC));
   const bd = K?.schwarzer_tod, bdAb = ab.find(a => a.id === bd?.ausbruch);
   const markt = P.A.markt?.zentrum || "Heimatmarkt";
   const pop = liveSeries(d, "population_total");
@@ -1317,7 +1320,7 @@ function krankheiten(d, P) {
   const widerstand = (o, k) => { const r = resOrt(o, k); return num(r) ? { v: Math.min(1, r + (gdr ?? 0)), roh: r } : null; };
   const orteKarte = `<div class="card" style="grid-column:1/-1"><h3>Unsere Orte</h3>${table([
       { t: "Ort", l: true, f: o => `<a href="#ort_${o.id}" data-oeffne="ort_${o.id}">${esc(o.name)}</a>` },
-      { t: "Ausbreitung", l: true, f: o => { const x = reihe.filter(k => ausbr(o, k) > 0); return x.length ? `<span class="neg">${x.map(k => `${esc(name(k))} ${pzAb(ausbr(o, k), 2)}`).join(", ")}</span>` : "keine"; } },
+      { t: "Ausbreitung", l: true, f: o => { const x = reihe.filter(k => ausbr(o, k) > 0); return x.length ? `<span class="neg">${x.map(k => `${esc(name(k))} ${pzAb(ausbr(o, k), 2)}`).join(", ")}</span>` : ue("keine"); } },
       ...widK.map(k => ({ t: `Widerstand ${esc(name(k))}`, f: o => { const w = widerstand(o, k); return w ? `${pzAb(w.v)}<div class="hint">Ort ${pzAb(w.roh, 2)}</div>` : "–"; } })),
       { t: "Malaria-Grundrate", f: o => num(SO[o.id]?.mal) ? pzAb(SO[o.id].mal, 2) : "–", title: "„Ansteckungsgebiet – Grund-Infektionsrate pro Intervall“ (Formel environmental_infection aus malaria.txt, Daten-Mod ab 0.18)" }],
     P.orte, { scroll: true })}
@@ -1371,7 +1374,7 @@ function krankheiten(d, P) {
       { t: "Krankheit", l: true, f: k => `<span title="${esc(kw[k].beschreibung || "")}">${esc(kw[k].name || k)}</span>` },
       ...KRANK_FELDER.map(([f, t, fm]) => ({ t, f: k => kurz(kw[k].werte?.[f], fm) })),
       { t: "Wirkung im befallenen Ort", l: true, f: k => (kw[k].ort_wirkung || []).map(modTxt).join(", ") || "–" }],
-    Object.keys(kw).sort((a, b) => (kw[a].name || a).localeCompare(kw[b].name || b, "de")), { scroll: true })}
+    Object.keys(kw).sort((a, b) => (kw[a].name || a).localeCompare(kw[b].name || b, LOC)), { scroll: true })}
     <p class="hint">Laut in_game/common/diseases (Felder siehe readme.txt). Spannen ohne * = Zufall je Ausbruch; * = abhängig von Bedingungen
       (Spielregel, Klima, Markt, Gelände …). Übergreifen ab = Ausbreitung im Ort, ab der die Krankheit auf Nachbarorte, das Marktzentrum, dessen
       Handelspartner und die Hauptstadt springt.</p></div>` : "";
@@ -1555,7 +1558,7 @@ function orte(d, P) {
       „davon Nähe“ = Zeile „Nähe zu Hauptsitz“ der Aufschlüsselung${naeheFaktor ? " (bei allen Orten 0,75 × Nähe)" : ""}.</p></div>` : "";
 
   // Hafen, Fluss, Straßen, Festung (Mod-Werte je Ort; Naturhafen aus den Kartendaten)
-  const ja = v => v === 1 ? "ja" : v === 0 ? "nein" : "–";
+  const ja = v => v === 1 ? ue("ja") : v === 0 ? ue("nein") : "–";
   const fluss = x => { const n = [1, 2, 3, 4, 5].find(i => x[`HasRiverSize${i}`] === 1); return x.HasRiver === 1 && n ? `ja <span class="hint">Größe ${n}</span>` : ja(x.HasRiver); };
   const lageKarte = `<div class="card thw"><h3>Hafen, Fluss, Straßen, Festung</h3>${table([
       { t: "Ort", f: ortN }, { t: "Küste", f: o => ja(lw(o).IsCoastal) }, { t: "Hafen", f: o => ja(lw(o).HasPort) },
@@ -1624,7 +1627,7 @@ function produktion(d, P) {
     { t: "Gebäude", l: true, f: x => `${esc(bn[x.typ] || x.name || x.typ || x.bedarf)}<div class="hint">${esc(x.ort || "")}</div>` },
     { t: "Stufe jetzt", f: x => x.stufe != null ? fmt(x.stufe, 0) : "Neubau" },
     { t: "Fortschritt", f: x => num(x.fortschritt) && x.gesamt ? `${pct(x.fortschritt / x.gesamt, 0)}<span class="mbar"><i style="width:${Math.min(100, x.fortschritt / x.gesamt * 100)}%"></i></span>` : "nicht begonnen" },
-    { t: "Güter angefordert", f: x => x.aktiv ? "ja" : "nein" },
+    { t: "Güter angefordert", f: x => x.aktiv ? ue("ja") : ue("nein") },
     { t: "fehlende Güter", l: true, f: x => Object.entries(x.fehlt || {}).map(([k, v]) => `${esc(gn[k] || k)} ${fmt(v, 2)}`).join(", ") || "–" },
     { t: "bisher bezahlt", f: x => fmt(x.gold, 1) }], bau, { scroll: false })}
     <p class="hint">Laut Spielstand ${esc(d.meta.datum)}; Fortschritt = progress von total im Bauprojekt.</p></div>` : "";
@@ -1639,7 +1642,7 @@ function produktion(d, P) {
   const verl = P.allGeb.filter(b => (b.gewinn ?? 0) < 0).sort((a, b) => a.gewinn - b.gewinn);
   const hinweis = b => { const m = MW[b.id] || {}, st = PMA[b.id]?.status;
     return [st && (STATUS[st] || st), m.HasMissingGoods === 1 && "Güter fehlen", num(m.GetInputGoodsAccess) && m.GetInputGoodsAccess < 1 && `Zufuhrwaren ${pct(m.GetInputGoodsAccess, 0)}`,
-            m.IsSubsidized === 1 && "bezuschusst"].filter(Boolean).join(" · ") || "–"; };
+            m.IsSubsidized === 1 && ue("bezuschusst")].filter(Boolean).join(" · ") || "–"; };
   const texte = b => [["Markt", MT[b.id]?.GetMarketInfo], ["Zufuhrwaren", MT[b.id]?.GetInputGoodsInformation], ["Produktion", MT[b.id]?.GetIncomeBreakdown]]
     .filter(([, x]) => x).map(([t, x]) => `<div class="sect">${t}</div>${breakdown(x)}`).join("");
   const verlustKarte = verl.length ? `<div class="card"><h3>Gebäude mit Verlust – ${verl.length}</h3>${table([
@@ -1719,7 +1722,7 @@ function gueter(d, P) {
   if (!Object.keys(goods).length) return "";
   const m = P.A.markt || {}, mg = Object.fromEntries((m.gueter || []).map(x => [x.gut, x]));
   const pr = ((P.LD.preise || [])[0]) || {};
-  const pop = x => Object.entries(x.demand_add || {}).map(([k, v]) => `${esc(pn[k] || (k === "all" ? "alle" : k))} ${fmt(v * 1000, 1)}`).join(", ");
+  const pop = x => Object.entries(x.demand_add || {}).map(([k, v]) => `${esc(pn[k] || (k === "all" ? ue("alle") : k))} ${fmt(v * 1000, 1)}`).join(", ");
   const mult = x => Object.entries(x.demand_multiply || {}).filter(([, v]) => v !== 1).map(([k, v]) => `${esc(pn[k] || (k === "upper" ? "Oberschicht" : k))} ×${fmt(v, 1)}`).join(", ");
   const rows = Object.entries(goods).map(([k, x]) => ({ k, x, mk: mg[k] || {} })).sort((a, b) => (gn[a.k] || a.k).localeCompare(gn[b.k] || b.k));
   const B = gueterBilanz(P);
@@ -1744,21 +1747,21 @@ function gueter(d, P) {
   const GTXT = [["GetDemandsInfo", "Nachfrage"], ["GetPopsDemandInfo", "Nachfrage durch Pops"], ["GetRawMaterialMethodInfo", "Rohstoff-Förderung"]];
   const GS = d.gebaeude_status || {};
   const gebGruppen = liste => {
-    const ks = [...new Set((liste || []).map(x => x.gebaeude))].sort((a, b) => (bn[a] || a).localeCompare(bn[b] || b, "de"));
+    const ks = [...new Set((liste || []).map(x => x.gebaeude))].sort((a, b) => (bn[a] || a).localeCompare(bn[b] || b, LOC));
     if (!ks.length) return `<div class="hint">keine Gebäudeart</div>`;
     const g = { bei: [], frei: [], adv: [], land: [], sonder: [] };
     for (const k of ks) { const s = GS[k] || {};
       (s.bei_uns ? g.bei : s.sonder ? g.sonder : s.fortschritt ? g.adv : s.landbedingung ? g.land : g.frei).push(k); }
     const n = k => esc(bn[k] || k);
     const zeile = (l, ks, f = n, title = "") => ks.length ? `<div${title ? ` title="${esc(title)}"` : ""}><b>${l}</b> <span class="hint">${ks.length}</span>: ${ks.map(f).join(", ")}</div>` : "";
-    return `<div class="brk">${zeile("bei uns", g.bei, k => `${n(k)} <i>×${GS[k].bei_uns}</i>`)}${zeile("freigeschaltet", g.frei, n, "kein Fortschritt nötig bzw. erforscht, keine Bedingung des Landes; Bedingungen des Orts (Fluss, Küste, Entwicklung …) nicht geprüft")}`
+    return `<div class="brk">${zeile("bei uns", g.bei, k => `${n(k)} <i>×${GS[k].bei_uns}</i>`)}${zeile(ue("freigeschaltet"), g.frei, n, "kein Fortschritt nötig bzw. erforscht, keine Bedingung des Landes; Bedingungen des Orts (Fluss, Küste, Entwicklung …) nicht geprüft")}`
       + zeile("Fortschritt fehlt", g.adv, k => `${n(k)} <i>(${esc(GS[k].fortschritt.join(" / "))})</i>`)
       + zeile("mit Bedingung des Landes", g.land, n, "country_potential in der Spieldatei (Religion, Kultur, Regierung …) – nicht ausgewertet")
       + (g.sonder.length ? `<details class="more"><summary>Sondergebäude <span class="hint">${g.sonder.length}</span></summary><div class="hint">${g.sonder.map(n).join(", ")}</div></details>` : "")
       + `</div>`;
   };
   const aufschl = r => { const t = GT[r.k] || {}, f = GTXT.filter(([x]) => t[x]);
-    return lazy(`gut:${r.k}`, "zeigen", () =>
+    return lazy(`gut:${r.k}`, ue("zeigen"), () =>
       `<div class="sect">Hergestellt von (laut Spieldateien)</div>`
       + (r.x.category === "raw_material" ? `<div class="hint">Förderung in Orten mit diesem Rohstoff${orteF[r.k] ? ` – bei uns: ${esc(orteF[r.k].join(", "))}` : ""}</div>` : "")
       + gebGruppen(r.x.produziert_von)
@@ -1865,7 +1868,7 @@ function markt(d, P, m = P.A.markt) {
     const k = tops.findIndex(([, l]) => l.startsWith(mname + ":"));
     if (k >= 0) anz = { ort: P.orte.find(o => String(o.id) === capT[0])?.name || "Hauptstadt", wert: tops[k][1].slice(mname.length + 1).trim(),
       platz: k + 1, von: tops.length, text: lines.slice(tops[k][0] + 1, tops[k + 1]?.[0] ?? lines.length)
-        .filter(l => !l.includes(":BREAKDOWN_TAG") && l.trim() !== "Derzeitige Marktanziehung").map(l => l.slice(2)).join("\n") };
+        .filter(l => !l.includes(":BREAKDOWN_TAG") && !/^Derzeitige Marktanziehung$/.test(l.trim())).map(l => l.slice(2)).join("\n") };
   }
   const nOrte = sum((m.mitglieder || []).map(x => x.orte));
   // fehlende Güter der eigenen Orte und Gebäude in diesem Markt (Nutzerwunsch 29.09.: in der Marktkachel), Warnung nur bei Engpass
@@ -1923,7 +1926,7 @@ function markt(d, P, m = P.A.markt) {
   const head = hd({
     // Reihe 1 groß (Nutzerwunsch 30.09.): Handelsvorteil (wie im Marktfenster: Wert und Rang), Marktwert, Produktionswert,
     // Bevölkerung, Nahrungsvorrat – je mit Verlauf; bei fremden Märkten dazu der Preisvergleich zum Heimatmarkt
-    big: [{ l: "Handelsvorteil", v: num(hvLive) ? fmt(hvLive, 2) : own ? fmt(own.macht, 2) : "keiner", t: own ? `<i>Platz ${ownIdx + 1} von ${h.length}</i>` : "",
+    big: [{ l: "Handelsvorteil", v: num(hvLive) ? fmt(hvLive, 2) : own ? fmt(own.macht, 2) : ue("keiner"), t: own ? `<i>Platz ${ownIdx + 1} von ${h.length}</i>` : "",
             u: [own && tot ? `Anteil ${pct(own.macht / tot, 1)}` : "", wachs].filter(Boolean).join("<br>"),
             s: spark(ser("wir"), { color: "--c6" }),
             title: `wie im Spiel (Tooltip über dem Rang in Wirtschaft → Märkte); Wert ${num(hvLive) ? "live (Daten-Mod)" : "Spielstand"}, Rang und Anteil aus dem Spielstand ${d.meta.datum} (Anteil = unser Handelsvorteil ÷ Summe aller Händler, das Spiel zeigt keinen Anteil); Linie = je Monat (Daten-Mod, nur Heimatmarkt)` },
@@ -1948,7 +1951,7 @@ function markt(d, P, m = P.A.markt) {
               anz && { l: `Anziehung auf ${anz.ort}`, v: `${esc(anz.wert.replace(".", ","))} <i>Platz ${anz.platz} von ${anz.von}</i>`,
                 title: `Marktanziehung dieses Markts auf unsere Hauptstadt laut Spiel (Marktzugriff + Marktanziehung + Verträge …); Platz unter allen ${anz.von} Märkten der Liste. Laut Spiel = Zugkraft des Marktzentrums, den Ort zum Teil des eigenen Markts zu machen` }] },
             (m.gueter || []).length && { l: `knappe Güter – ${knapp.length}`, cls: knapp.length ? "neg" : "", t: trend(vorm(kSer), 0, -1), mw: 230,
-              v: knapp.length ? knapp.slice(0, 5).map(x => `${esc(gn[x.gut] || x.name)} <i>${fmt(x.nachfrage, x.nachfrage < 1 ? 2 : 1)} / ${num(x.angebot) ? fmt(x.angebot, x.angebot < 1 ? 2 : 1) : "kein Angebot"}</i>`).join(" · ") + (knapp.length > 5 ? ` <i>+${knapp.length - 5}</i>` : "") : "keine",
+              v: knapp.length ? knapp.slice(0, 5).map(x => `${esc(gn[x.gut] || x.name)} <i>${fmt(x.nachfrage, x.nachfrage < 1 ? 2 : 1)} / ${num(x.angebot) ? fmt(x.angebot, x.angebot < 1 ? 2 : 1) : "kein Angebot"}</i>`).join(" · ") + (knapp.length > 5 ? ` <i>+${knapp.length - 5}</i>` : "") : ue("keine"),
               title: "Knapp = in diesem ganzen Markt ist die Nachfrage mehr als 5 % höher als das Angebot und der Preis steigt (Spielstand; Zahlen = Nachfrage / Angebot)" },
             B?.fehlend.length && { l: `fehlende Güter – ${B.fehlend.length}, musst du kaufen`, mw: 230,
               v: B.fehlend.slice(0, 3).map(k => `${esc(gn[k] || k)} <i class="neg">${fmt(B.saldo(k), 2)}</i>`).join(" · ") + (B.fehlend.length > 3 ? ` <i>+${B.fehlend.length - 3}</i>` : ""),
@@ -2099,11 +2102,11 @@ function diplomatie(d, P) {
   const ann = unter.map(u => ({ u, a: annex(u) })).filter(x => x.a);
   const antag = L.dip_GetNumberOfCountriesWithAntagonismTowardsUs, antagZ = L.dip_GetNumberOfCountriesWithTimedAntagonismTowardsUs;
   const head = hd({
-    big: [{ l: "Rivalen (ihre Meinung von uns)", v: rivals.length ? rivals.map(x => `${esc(x.name)} <i>${fmt(v(x, "op_them"), 0)}</i>`).join(", ") : "keine", cls: "wort" },
+    big: [{ l: "Rivalen (ihre Meinung von uns)", v: rivals.length ? rivals.map(x => `${esc(x.name)} <i>${fmt(v(x, "op_them"), 0)}</i>`).join(", ") : ue("keine"), cls: "wort" },
           ann.length ? { l: "Annektierung", v: ann.map(({ u, a }) => `${esc(u.name)} ${num(a.anteil) ? pct(a.anteil, 0) : "–"}`).join(", "), cls: "wort",
                          u: ann.map(({ a }) => a.fertig ? `fertig ca. ${a.fertig} (${a.rest} Mon.)` : "").join(" · "), bar: ann.length === 1 ? ann[0].a.anteil : null,
                          title: "Annektierungsfortschritt = Punkte ÷ Kosten (200 + je Ort); fertig bei gleichbleibendem Fortschritt je Monat" }
-                     : { l: "Klientelländer", v: unter.length ? unter.map(u => esc(u.name)).join(", ") : "keine", cls: "wort" },
+                     : { l: "Klientelländer", v: unter.length ? unter.map(u => esc(u.name)).join(", ") : ue("keine"), cls: "wort" },
           { l: "Diplomaten", v: `${fmt(diplomaten, 1)} <i>/ ${fmt(dMax, 1)}</i>`,
             u: dGain ? `${sgn(+dGain[1], 2)} je Monat${num(diplomaten) && num(dMax) && diplomaten >= dMax ? " (über dem Maximum)" : ""}` : "",
             title: "Diplomaten wie im Spiel (Kommazahl); laut Spiel kein Zuwachs, solange der Bestand am oder über dem Maximum liegt" },
@@ -2111,7 +2114,7 @@ function diplomatie(d, P) {
             u: num(capFenster) && num(capMod) && Math.abs(capFenster - capMod) >= 0.005 ? `Mod ${fmt(capMod, 3)}` : "",
             title: "Wie im Diplomatiefenster: Summe der Kosten je Beziehung (GetActiveRelationsList); klein der abweichende Mod-Wert GetUsedDiplomaticCapacity" }],
     small: [num(ruf) && { l: "Diplomatieruf", v: sgn(ruf, 2) },
-            { l: "Kriegsgegner", v: wars.length ? wars.map(x => esc(x.name)).join(", ") : "keine", cls: wars.length ? "neg" : "" },
+            { l: "Kriegsgegner", v: wars.length ? wars.map(x => esc(x.name)).join(", ") : ue("keine"), cls: wars.length ? "neg" : "" },
             union.length && { l: "Personalunion", v: union.map(x => esc(x.name)).join(", ") },
             (kbZiel.length || kbUns.length) && { l: "Kriegsgründe", v: `${kbZiel.length ? `gegen ${kbZiel.map(x => esc(x.name)).join(", ")}` : ""}${kbZiel.length && kbUns.length ? " · " : ""}${kbUns.length ? `gegen uns: ${kbUns.map(x => esc(x.name)).join(", ")}` : ""}` },
             (num(antag) || num(antagZ)) && { l: "Antagonismus gegen uns", v: `${fmt(antag, 0)} <i>Länder · zeitweilig ${fmt(antagZ, 0)}</i>` }],
@@ -2244,7 +2247,7 @@ function handel(d, P) {
     { t: "Gewinn", f: x => fmt(x.profit, 2), cls: x => posneg(x.profit) },
     ...(Object.keys(kosten).length ? [{ t: "Kosten", f: x => fmt(kosten[x.id]?.kosten, 2) }] : []),   // „Gewinn (Spiel)“ = Gewinn, entfernt
     ...(mitZoll ? [{ t: "Zoll", f: x => num(zoll(x)) && zoll(x) !== 0 ? `<span class="${posneg(zoll(x))}" title="${esc(HT[x.id]?.GetTariffInfo || "")}">${fmt(zoll(x), 2)}</span>` : "–" }] : []),
-    ...(mitAuftrag ? [{ t: "Bestellung", f: x => HW[x.id]?.IsFromTradeOrder === 1 ? "ja" : "" }] : []),
+    ...(mitAuftrag ? [{ t: "Bestellung", f: x => HW[x.id]?.IsFromTradeOrder === 1 ? ue("ja") : "" }] : []),
     { t: "Auslastung", f: x => pct(x.capacity_usage, 0) },
     ...(Object.keys(tip).length ? [{ t: "Aufschlüsselung", l: true, f: x => tip[x.id] ? `<details><summary>zeigen</summary><pre class="raw">${rawText(tip[x.id])}</pre></details>` : "" }] : [])],
     tr) : `<div class="empty">keine Routen im letzten Monat</div>`;
@@ -2293,7 +2296,7 @@ function handel(d, P) {
 // Herkunft wie in der Handelsübersicht (Zahnrad = IsFromTradeOrder, Automatik, Schloss = IsLocked ohne Bestellung), Höchstsätze
 // (landmod max_tariff/max_trade_subventions, Aufschlüsselung ab Mod 0.24.1). Spielstand (Format 15): Zollsätze je Gut, Zoll-
 // einnahmen von Land und Ständen, Marktbesitzer, Meinungsabzug durch Ausfuhrzölle, Handelsbestellungen roh.
-const ZOLL_ORDNER = { advances: "Fortschritt", laws: "Gesetz", government_reforms: "Reform", societal_values: "Gesellschaftswert",
+const ZOLL_ORDNER = { advances: "Fortschritte", laws: "Gesetz", government_reforms: "Reform", societal_values: "Gesellschaftswert",
   auto_modifiers: "Grundwert", static_modifiers: "Modifikator", subject_types: "Klientelland-Art", estate_privileges: "Privileg",
   estates: "Stand", parliament_issues: "Parlamentsthema" };
 const ZOLL_SATZ = { goods_export_tariffs: "Ausfuhrzoll" };          // weitere Satz-Felder (Einfuhr) zeigt die Karte unter ihrem Feldnamen
@@ -2308,7 +2311,7 @@ function handelZollKarte(d) {
   // 1 Zölle auf unseren Routen (live)
   const anteil = num(H.gewinn_vor_zoll) && H.gewinn_vor_zoll > 0 ? (H.zoll < 0 ? -H.zoll / H.gewinn_vor_zoll : 0) : null;   // nie „-0,0 %“
   const saetze = g => [...new Set((g.eintraege || []).map(e =>
-    `${e.richtung === "ausfuhr" ? "Ausfuhr" : "Einfuhr"}${e.art === "zoll" ? "zoll" : "-Subvention"} ${pct(e.satz, 0)}: ${esc(e.gut)}`))].join("; ");
+    `${e.richtung === "ausfuhr" ? (e.art === "zoll" ? "Ausfuhrzoll" : "Ausfuhr-Subvention") : e.art === "zoll" ? "Einfuhrzoll" : "Einfuhr-Subvention"} ${pct(e.satz, 0)}: ${esc(e.gut)}`))].join("; ");
   const zoelle = `<div class="card"><h3>Zölle auf unseren Routen – live ${esc(H.datum || "")}</h3>${kv([
       ["Zölle / Monat", `<span class="${posneg(H.zoll)}">${sgn(H.zoll, 2)}</span>`],
       ["Gewinn der Routen (nach Zoll)", fmt(H.gewinn, 2)], ["Gewinn vor Zoll", fmt(H.gewinn_vor_zoll, 2)],
@@ -2316,7 +2319,7 @@ function handelZollKarte(d) {
     ${(H.je_land || []).length ? table([
       { t: "Land", l: true, f: g => esc(g.land) }, { t: "Routen", f: g => String(g.routen) },
       { t: "Gold / Monat", f: g => sgn(g.betrag, 2), cls: g => posneg(g.betrag) },
-      { t: "Satz laut Spieltext", l: true, f: g => saetze(g) || `<span class="hint">${esc(g.quelle)}</span>` },
+      { t: "Satz laut Spieltext", l: true, f: g => saetze(g) || `<span class="hint">${esc(wert(g.quelle))}</span>` },
       { t: "Meinung", f: g => num(g.meinung) ? sgn(g.meinung, 2) : "–" }], H.je_land, { scroll: false })
       : `<div class="empty">keine Zölle auf unseren Routen</div>`}
     <p class="hint">Zölle / Monat = Σ Trade.GetTariffValue (negativ = wir zahlen); im Gewinn der Route schon abgezogen (nachgerechnet).
@@ -2440,7 +2443,7 @@ function pruefKarte(d, H) {
 // Nachbarn und Kriegsgelegenheiten (Nutzerwunsch 25.10.): Stärke der Nachbarn und selbst gewählter Länder, Ampel „Krieg möglich?“ –
 // Server eu5ratgeber/nachbarn.py. Daten-Mod: Bündnisstärken (offensive/defensive_alliance_strength), Kriegsgrund (Beziehung kb_ziel),
 // Heer, Mannstärke …, ab 0.20 Waffenstillstand, im Krieg, Krieg ohne Kriegsgrund; Spielstand (Format 14): alle lebenden Länder.
-const NB_AMPEL = { gruen: ["pos", "aussichtsreich"], gelb: ["", "knapp"], rot: ["neg", "nicht ratsam"], grau: ["hint", "unbekannt"] };
+const NB_AMPEL = AMPEL;
 const nbWahl = () => { try { return JSON.parse(store.get("rg_nachbarn_wahl") || "[]") || []; } catch (e) { return []; } };
 function nachbarnKachel(d) {
   const nb = d.nachbarn;
@@ -2459,9 +2462,9 @@ function nachbarnKachel(d) {
       bewertung: { stufe: "grau", verhaeltnis: null, gruende: ["keine Beziehung zu uns – nur Spielstand, Bündnisstärke unbekannt"], hinweise: [] } })));
   const ampel = r => { const [c, t] = NB_AMPEL[r.bewertung.stufe];
     return `<span class="${c}" style="${r.bewertung.stufe === "gelb" ? "color:var(--c7);" : ""}font-size:18px" title="${t}">●</span>`; };
-  const ja = v => v === 1 ? "ja" : v === 0 ? "nein" : "–";
+  const ja = v => v === 1 ? ue("ja") : v === 0 ? ue("nein") : "–";
   const kb = r => r.beziehungen.includes("kb_ziel") ? '<span class="pos">ja</span>' : r.diplomatie.ohne_kb === 1 ? "ohne KG möglich"
-    : r.diplomatie.ohne_kb === 0 ? '<span class="neg">nein</span>' : r.nurSpielstand ? "–" : "nein";
+    : r.diplomatie.ohne_kb === 0 ? '<span class="neg">nein</span>' : r.nurSpielstand ? "–" : ue("nein");
   const heer = r => num(r.werte.army_size) ? fmt(r.werte.army_size, 2) : r.sp ? `${fmt((r.sp.mann || 0) / 1000, 2)} <span class="hint">Sp.</span>` : "–";
   const mp = r => num(r.werte.manpower) ? `${fmt(r.werte.manpower, 2)} / ${fmt(r.werte.max_manpower, 2)}`
     : r.sp && num(r.sp.mannstaerke) ? `${fmt(r.sp.mannstaerke, 2)} / ${fmt(r.sp.max_mannstaerke, 2)} <span class="hint">Sp.</span>` : "–";
@@ -2549,7 +2552,7 @@ const KRIEG_KRAFT = [["Heer (Tsd. Mann)", "army_size", 2], ["Regimenter", "num_r
   ["Mannstärke (Tsd.)", "manpower", 2, "max_manpower"], ["Seeleute (Tsd.)", "sailors", 2, "max_sailors"],
   ["Aufgebote möglich (Tsd. Mann)", "country_total_army_levy_size", 2], ["Regulärtruppen (Tsd. Mann)", "regular_army_size", 2],
   ["Militärstärke", "military_strength", 1]];
-const KRIEG_GRUND = { Instigator: "Kriegserklärer", Target: "Kriegsziel", Overlord: "Oberherr", Subject: "Untertan",
+const KRIEG_GRUND = { Instigator: "Kriegserklärer", Target: "Angegriffener", Overlord: "Oberherr", Subject: "Untertan",
   InternationalOrganization: "Organisation" };
 const KRIEG_VERLUST = [["Battle", "Schlacht"], ["Attrition", "Zermürbung"], ["Capture", "Gefangen"]];
 const ZEITALTER_REIHE = ["age_1_traditions", "age_2_renaissance", "age_3_discovery", "age_4_reformation", "age_5_absolutism", "age_6_revolutions"];
@@ -2607,7 +2610,7 @@ function kriegKachel(d, w) {
   const beitrag = t => { const p = t.punkte || {}; const s = (p.Combat || 0) + (p.Siege || 0); return s || null; };
   const teil = `<div class="card" style="grid-column:1/-1"><h3>Teilnehmer – ${w.teilnehmer.length}</h3>${table([
     { t: "Land", l: true, f: t => `${t.wir ? "<b>" : ""}${esc(t.name)}${t.wir ? "</b>" : ""} <span class="hint">${esc(t.tag)}</span>${t.im_krieg_live === false ? ' <span class="neg">nicht mehr im Krieg (Mod)</span>' : ""}` },
-    { t: "Seite", l: true, f: t => esc(t.seite === wir ? `${t.seite} (unsere Seite)` : t.seite || "?") },
+    { t: "Seite", l: true, f: t => esc(t.seite === wir ? `${wert(t.seite)} (unsere Seite)` : wert(t.seite) || "?") },
     { t: "Grund", l: true, f: t => esc([KRIEG_GRUND[t.grund] || t.grund, t.gerufen_von && `gerufen von ${T[t.gerufen_von]?.name || t.gerufen_von}`].filter(Boolean).join(", ") || "–") },
     { t: "Heer (Tsd.)", f: t => fmt(t.kraefte.army_size, 2) }, { t: "Regimenter", f: t => fmt(t.kraefte.num_regiments, 0) },
     { t: "Schiffe", f: t => fmt(t.kraefte.navy_size, 0) },
@@ -2726,7 +2729,7 @@ function militaer(d, P) {
           { l: "Regulärtruppen", v: `${fmt(regJetzt, 0)} <i>/ ${fmt(regMax, 0)}</i>`, title: "stehendes Heer / Obergrenze (Mann) wie „Regulärtruppen ausheben“ im Militärfenster (Spielwert expected_army_size)" },
           { l: "Schiffe", v: `${fmt(schiffe, 0)} <i>/ ${fmt(schiffeMax, 0)}</i>`, bar: num(schiffe) && schiffeMax ? schiffe / schiffeMax : null, title: "Schiffe / erwartete Marinegröße wie „Schiffe bauen“ im Militärfenster" },
           { l: "Militärstärke", v: fmt(L.military_strength ?? lv.military_strength, 2), s: spark(liveSeries(d, "military_strength"), { color: "--c5" }) }],
-    small: [{ l: "Kriege", v: krieg.length ? String(krieg.length) : nieKrieg ? "seit Spielbeginn keiner" : "keine", cls: krieg.length ? "neg" : "" },
+    small: [{ l: "Kriege", v: krieg.length ? String(krieg.length) : nieKrieg ? "seit Spielbeginn keiner" : ue("keine"), cls: krieg.length ? "neg" : "" },
             { l: "Mannstärke", v: `${fmt(L.manpower ?? lv.manpower, 2)} <i>/ ${fmt(L.max_manpower ?? lv.manpower_max, 2)}</i>`, title: "in Tausend, wie in der Kopfzeile" },
             { l: "Seeleute", v: `${fmt(L.sailors ?? lv.sailors, 2)} <i>/ ${fmt(L.max_sailors ?? lv.sailors_max, 2)}</i>`, title: "in Tausend, wie in der Kopfzeile" },
             { l: "Armeetradition", v: `${fmt(ab(L.army_tradition), 2)} %`, t: trend(L.curbal_army_tradition, 2, 1), title: "Pfeil = Veränderung je Monat (Zuwachs − Verfall)" },
@@ -2841,7 +2844,7 @@ function bevoelkerung(d, P) {
   const head = hd({ big: [kopf.bev], small: [kopf.kap, ...kopf.small], warn: kopf.warn });
   const POPC = { peasants: "--c3", laborers: "--c1", burghers: "--c4", clergy: "--c6", soldiers: "--c5", nobles: "--c2", slaves: "--c8", tribesmen: "--c7" };
   const pie = (items, title) => `<div class="card"><h3>${esc(title)}</h3>${pieChart(items, { size: 150 })}</div>`;
-  const ST = { Primary: "Hauptkultur", Accepted: "akzeptiert", Tolerated: "toleriert" };   // Pop-Status im Spielstand
+  const ST = { Primary: "Hauptkultur", Accepted: ue("akzeptiert"), Tolerated: ue("toleriert") };   // Pop-Status im Spielstand
   const zus = `<div class="pies">
       ${pie(B.typen.map(t => ({ label: t.name, value: t.groesse, color: POPC[t.typ] || "--c8" })), "Pop-Typen")}
       ${pie(B.kulturen.map((k, i) => ({ label: `${k.name}${k.status.length ? ` (${k.status.map(s => ST[s] || s).join(", ")})` : ""}`, value: k.groesse, color: PALETTE[i % PALETTE.length] })), "Kulturen")}
@@ -3112,7 +3115,7 @@ function render(d) {
   if (typeof fillLazy === "function") fillLazy($("#main"));
   document.querySelectorAll("details.sec[open]").forEach(fillSec);
   // Seitenleiste: Gruppen untereinander, geöffnete Kacheln hervorgehoben; "Alle Daten" (browser.js) am Ende
-  const link = (id, t) => `<a href="#${id}" data-open="${id}" style="--th: var(${(THEME[id] || {}).color || "--accent"})">${(THEME[id] || {}).icon || "🗂️"} ${esc(t.split(" und ")[0])}</a>`;
+  const link = (id, t) => `<a href="#${id}" data-open="${id}" style="--th: var(${(THEME[id] || {}).color || "--accent"})">${(THEME[id] || {}).icon || "🗂️"} ${esc(t.split(/ und /)[0])}</a>`;
   $("#toc").innerHTML = tocGroups.filter(([, s]) => s.length).map(([gt, s]) => (gt ? `<span class="tg">${esc(gt)}</span>` : "")
     + s.map(([id, t]) => link(id, t)).join("")).join("") + `<span class="tg">Daten</span>${link("alle", "Alle Daten")}`;
   rememberToggles(document);

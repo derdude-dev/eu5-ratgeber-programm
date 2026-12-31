@@ -3,6 +3,21 @@
 // kleine Werte, Warnungen), Themen (Symbol, Farbe, Gruppe), Aufschlüsselungen als aufklappbare Liste,
 // deutsche Bezeichnungen für Code-Namen der Live-Werte. Nutzt esc/fmt/sgn/pct aus app.js.
 
+// ---------------------------------------------------------------- Sprache
+// Der Quelltext ist deutsch. Läuft das Spiel in einer anderen Sprache, liefert der Server alle Dateien mit englischen Texten aus
+// (eu5ratgeber/seite.py, texte_seite_en.json); aus "de-DE" wird dabei "en-US". Ein einzelnes kleines Wort ist für den Übersetzer ein
+// Schlüssel, außer in ue("…") und als Beschriftung hinter t:, l:, v:. wert() zeigt Datenwörter des Servers, mit denen der Code rechnet.
+const LOC = "de-DE", EN = LOC !== "de-DE";
+const ue = s => s;
+const WORTE = { "Militär": "Militär", "Stände": "Stände", "Ländergründung": "Ländergründung", "Markt und Handel": "Markt und Handel", "Straße": "Straße", "Zivil": "Zivil",
+  "Heimatmarkt": "Heimatmarkt", "Märkte in Reichweite": "Märkte in Reichweite", "Welt": "Welt", "Gebäude": "Gebäude", "Klientelländer": "Klientelländer",
+  "Reformen": "Reformen", "Rivalen": "Rivalen", "Privileg": "Privileg", "und": ue("und"), "oder": ue("oder"), "nicht": ue("nicht"), "keine": ue("keine"),
+  "Angreifer": "Angreifer", "Verteidiger": "Verteidiger", "Seite": "Seite", "Spielwert": "Spielwert", "Spieldatei": "Spieldatei", "unbekannt": ue("unbekannt"),
+  "Spielstand": "Spielstand",
+  "Orte": "Orte", "Gesetz": "Gesetz", "Reform": "Reform", "Kabinett": "Kabinett", "Herrscher": "Herrscher", "Regler": "Regler" };
+const wert = v => WORTE[v] ?? v;
+const AMPEL = { gruen: ["pos", ue("aussichtsreich")], gelb: ["", ue("knapp")], rot: ["neg", "nicht ratsam"], grau: ["hint", ue("unbekannt")] };   // Nachbarn und Ländergründung
+
 // ---------------------------------------------------------------- Themen und Anordnung
 // Bereich „Handel“ mit Handel, Heimatmarkt und den anderen Märkten unter „Wirtschaft“ (Nutzerwunsch 29.09.);
 // „Land und Leute“ heißt „Staat und Regierung“ und steht vor Wirtschaft; „Staat und Außenpolitik“ wird „Diplomatie und Militär“
@@ -173,6 +188,8 @@ const LABELS = {
   GetTotalPopulation: "Bevölkerung gesamt", GetTotalPopulationNoLink: "Bevölkerung gesamt", GetLastMonthsPopulationText: "Bevölkerung letzter Monat",
   GetHistoricalMaxPopulation: "Bevölkerung historisch max.", GetHistoricalMinPopulation: "Bevölkerung historisch min.",
 };
+// Englisch: Die Bausteine heißen schon englisch, das Wörterbuch entfällt (seite.py liefert LOC auf Englisch als en-US aus)
+// seite: aus
 const GLOSSAR = {
   average: "Ø", avg: "Ø", total: "gesamt", num: "Anzahl", number: "Anzahl", max: "max.", maximum: "max.", min: "min.", minimum: "min.",
   monthly: "monatlich", yearly: "jährlich", last: "letzte", months: "Monate", month: "Monat", days: "Tage", years: "Jahre",
@@ -227,26 +244,28 @@ const GLOSSAR = {
   moving: "wird verlegt", researched: "erforscht", below: "darunter", by: "durch", rural: "ländlich", settlement: "Siedlung",
   town: "Stadt", city: "Großstadt", megalopolis: "Metropole", self: "Selbst", active: "aktiv", system: "System", starving: "hungernde", link: "", demands: "Nachfrage", upkeep_: "Unterhalt", spending: "Ausgaben", owned: "eigene",
 };
-const PREFIX = { Get: "", Is: "ist", Has: "hat", Can: "kann", Are: "sind", Was: "war", Calc: "", Contains: "enthält", Auto: "automatisch" };
-function de(key) {
-  if (LABELS[key]) return LABELS[key];
-  let k = String(key), pre = "";
-  const m = k.match(/^(eco_|dip_|cur_|curmax_|curbal_|abil_|disease_|popnum_|poppct_|estsat_|esttsat_|esttax_|estmaxtax_|estpriv_|estprivmax_|sv_|world_|bltot_|bleff_|sutype_|sucount_|sufrac_|sustr_|sucat_|prod_|traded_|rank_|inst_|produced_)(.*)$/);
-  const SUB = { cur_: "Wert", curmax_: "Maximum", curbal_: "Bilanz", abil_: "Fähigkeit", disease_: "Krankheit", popnum_: "Pops",
+const PREFIX = EN ? { Is: "is", Has: "has", Can: "can", Are: "are", Was: "was", Contains: "contains", Auto: "automatic" } : { Get: "", Is: "ist", Has: "hat", Can: "kann", Are: "sind", Was: "war", Calc: "", Contains: "enthält", Auto: "automatisch" };
+// seite: an
+const wort = w => EN && GLOSSAR[w] ? w : GLOSSAR[w] ?? w;
+const SUB = { cur_: "Wert", curmax_: "Maximum", curbal_: "Bilanz", abil_: "Fähigkeit", disease_: "Krankheit", popnum_: "Pops",
                 poppct_: "Anteil", estsat_: "Zufriedenheit", esttsat_: "Zielzufriedenheit", esttax_: "Steueranteil", estmaxtax_: "Höchststeuer",
                 estpriv_: "Privilegien", estprivmax_: "Privilegien möglich", sv_: "Gesellschaftswert", world_: "Weltproduktion",
                 bltot_: "Gebäudestufen inkl. Bau", bleff_: "Gebäudestufen wirksam", sutype_: "Untereinheiten", sucount_: "Anzahl",
                 sufrac_: "Anteil", sustr_: "Stärke", sucat_: "Kategorie", prod_: "Produktion", traded_: "Handel", rank_: "Orte mit Rang",
                 inst_: "Institution", produced_: "Produktion" };
+function de(key) {
+  if (LABELS[key]) return LABELS[key];
+  let k = String(key), pre = "";
+  const m = k.match(/^(eco_|dip_|cur_|curmax_|curbal_|abil_|disease_|popnum_|poppct_|estsat_|esttsat_|esttax_|estmaxtax_|estpriv_|estprivmax_|sv_|world_|bltot_|bleff_|sutype_|sucount_|sufrac_|sustr_|sucat_|prod_|traded_|rank_|inst_|produced_)(.*)$/);
   if (m && m[1] !== "eco_" && m[1] !== "dip_") {
     const rest = m[2], name = DE_NAMES[rest] || DE_NAMES[rest.replace(/_estate$/, "")];
-    return `${SUB[m[1]]}: ${name || rest.replace(/_estate$/, "").split("_").map(w => GLOSSAR[w] ?? w).filter(Boolean).join(" ")}`;
+    return `${SUB[m[1]]}: ${name || rest.replace(/_estate$/, "").split("_").map(wort).filter(Boolean).join(" ")}`;
   }
   if (m) k = m[2];
   const p = k.match(/^(Get|Is|Has|Can|Are|Was|Calc|Contains|Auto)(?=[A-Z])/);
   if (p) { pre = PREFIX[p[1]]; k = k.slice(p[1].length); }
   const words = k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase().split(/\s+/).filter(Boolean);
-  const out = words.map(w => GLOSSAR[w] ?? w);
+  const out = words.map(wort);
   if (out[0] === "gesamt" && out.length > 1) out.push(out.shift());          // "Bevölkerung gesamt" statt "gesamt Bevölkerung"
   return [pre, ...out].filter(Boolean).join(" ").replace(/^./, c => c.toUpperCase());
 }

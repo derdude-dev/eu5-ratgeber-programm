@@ -48,8 +48,8 @@ function ortTile(d, P, o) {
     warn: [b.ueberbevoelkert && "überbevölkert",
            minus.length && `${minus.length} Gebäude mit Verlust`,
            num(L.food_prod) && num(L.food_cons) && L.food_prod + L.food_cons < 0 && `Nahrung vor Ort: Produktion ${fmt(L.food_prod, 1)} < Verbrauch ${fmt(-L.food_cons, 1)}`,
-           ...krank.map(([k, v]) => `Krankheit ${esc(de(k).replace(/^Krankheit: /, ""))} ${pct(v, 0)}`),
-           lw.IsOccupied === 1 && "besetzt", lw.HasSiege === 1 && "wird belagert"],
+           ...krank.map(([k, v]) => `Krankheit ${esc(de(k).replace(`${SUB.disease_}: `, ""))} ${pct(v, 0)}`),
+           lw.IsOccupied === 1 && ue("besetzt"), lw.HasSiege === 1 && "wird belagert"],
   });
   const lazyBody = () => {
     const ST = { nobles_estate: "Adel", clergy_estate: "Klerus", burghers_estate: "Bürger", peasants_estate: "Gemeine", crown_estate: "Krone" };

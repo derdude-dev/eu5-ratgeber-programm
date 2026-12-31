@@ -254,6 +254,6 @@ def antwort(k, names, wir=None, geo=None):
         "laender": {i: [tag, land_text(names, tag, name, stamm), farbe] for i, (tag, name, stamm, farbe) in k["laender"].items()},
         "religionen": {i: [names(n), f] for i, (n, f) in k["religionen"].items()},
         "kulturen": {i: [names(n), f] for i, (n, f) in k["kulturen"].items()},
-        "maerkte": {i: [ortsname[z - 1] if z and z <= len(ortsname) else "?", f] for i, (z, f) in k["maerkte"].items()},
+        "maerkte": {i: [ortsname[z - 1] if z and z <= len(ortsname) else "?", f, z] for i, (z, f) in k["maerkte"].items()},
         "rohstoffe": {r: names(r) for r in rohstoffe},
     }
